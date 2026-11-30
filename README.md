@@ -1,3 +1,3 @@
-# AEVN · Bản dùng thử
+# AEVN · Tổng quan và bản dùng thử
 
-Giao diện đăng ký và báo cáo dùng dữ liệu mẫu. Thao tác tồn tại trong phiên đang mở.
+Trang Tổng quan Firebase đọc số liệu tổng hợp từ một mục báo cáo trên Realtime Database. Trang hiển thị lần chốt số liệu gần nhất. Đăng ký thử và báo cáo mẫu sử dụng dữ liệu mô phỏng trong trình duyệt.

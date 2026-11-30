@@ -1,6 +1,7 @@
 import { el, all, escape, api, notify, handle, lead, card, textInput, button,
   actions, values, profileForm, scorePreview, select, option, date, eventStatus, statusPill, table } from './core.js';
 import { clearCharts, loadReports } from './reports.js';
+import { loadLiveReports } from './live-reports.js';
 
 const view = el('#view');
 const gameInputAttrs = 'required inputmode="numeric" pattern="[0-9]{1,24}" maxlength="24" placeholder="100001"';
@@ -8,7 +9,9 @@ let navigationId = 0;
 
 async function navigate() {
   const run = ++navigationId;
-  const name = location.hash === '#register' ? 'register' : 'reports';
+  const hash = location.hash.slice(1);
+  const name = ['register', 'reports'].includes(hash) ? hash : 'live';
+  el('#demo-notice').hidden = name === 'live';
   notify();
   all('[data-view]').forEach(link => {
     if (link.dataset.view === name) link.setAttribute('aria-current', 'page');
@@ -17,7 +20,8 @@ async function navigate() {
   clearCharts();
   view.innerHTML = card('', '<p>Đang tải…</p>');
   try {
-    const render = await (name === 'register' ? loadRegistration() : loadReports());
+    const routes = { live: () => loadLiveReports(navigate), register: loadRegistration, reports: loadReports };
+    const render = await routes[name]();
     if (run === navigationId) render(view);
   } catch (error) {
     if (run !== navigationId) return;
@@ -74,4 +78,3 @@ async function loadRegistration() {
 
 window.addEventListener('hashchange', navigate);
 navigate();
-
