@@ -1,0 +1,4 @@
+Các tài nguyên OCR trong thư mục này được lấy nguyên bản từ các gói npm chính thức.
+Tesseract.js 6.0.1 và Tesseract.js Core 6.1.2, Apache-2.0.
+Mô hình vie và eng lấy từ @tesseract.js-data/vie 1.0.0 và @tesseract.js-data/eng 1.0.0, đường dẫn 4.0.0_best_int. Gói npm dữ liệu khai báo giấy phép MIT. Nguồn dữ liệu: https://github.com/naptha/tessdata.
+Nguồn: https://github.com/naptha/tesseract.js và https://github.com/naptha/tesseract.js-core

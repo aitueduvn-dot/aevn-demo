@@ -14,3 +14,5 @@ Mục Sự kiện chung cho phép thành viên nhập ID từ thiết bị của
 V1 có hai lối vào. Thành viên sử dụng ID game để xem hồ sơ công khai và mở lịch sự kiện. Admin dùng tài khoản riêng để quản lý sự kiện và quỹ trên Firebase.
 
 Hồ sơ thành viên có xem chi tiết và cập nhật từ ảnh. Dữ liệu cá nhân do thành viên nhập được lưu theo ID trong trình duyệt, sau khi đối chiếu và chốt.
+
+Trang V1 tự đọc khi chọn ảnh. Bộ OCR được phục vụ từ cùng địa chỉ GitHub Pages. Kết quả hiện theo từng ảnh và chỉ được lưu sau khi thành viên chốt cập nhật.

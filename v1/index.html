@@ -2,6 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
+<meta name="aevn-ocr" content="same-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#100d1a">
 <title>AEVN – Quản lý Quân đoàn</title>
@@ -443,8 +444,11 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     const url = URL.createObjectURL(file);
     try {
       const image = new Image();
-      image.src = url;
-      await image.decode();
+      await new Promise((resolve,reject)=>{
+        image.onload=resolve;
+        image.onerror=reject;
+        image.src=url;
+      });
       return image;
     } catch {
       throw new Error('Không mở được ảnh ' + file.name + '. Hãy thử ảnh JPG hoặc PNG.');
@@ -458,23 +462,52 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     return canvas;
   }
 
+  const ocrAssets = document.querySelector('meta[name="aevn-ocr"][content="same-origin"]')
+    ? new URL('ocr/',location.href).href : null;
+
+  function withTimeout(task,delay,message) {
+    let timer;
+    const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(message)),delay);});
+    return Promise.race([task,deadline]).finally(()=>clearTimeout(timer));
+  }
+
+  function loadOcrScript(src) {
+    return new Promise((resolve,reject)=>{
+      const element=document.createElement('script');
+      const timeout=setTimeout(()=>{element.remove();reject(new Error('Hết thời gian tải bộ đọc ảnh.'));},22000);
+      element.src=src;
+      element.onload=()=>{clearTimeout(timeout);resolve();};
+      element.onerror=()=>{clearTimeout(timeout);element.remove();reject(new Error('Không tải được bộ đọc ảnh. Hãy kiểm tra kết nối mạng.'));};
+      document.head.append(element);
+    });
+  }
+
   async function worker() {
     if (!globalThis.Tesseract) {
-      tesseractScript ||= new Promise((resolve,reject) => {
-        const element = document.createElement('script');
-        const timeout = setTimeout(() => { element.remove(); reject(new Error('Hết thời gian tải OCR.')); }, 20000);
-        element.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js';
-        element.onload = () => { clearTimeout(timeout); resolve(); };
-        element.onerror = () => { clearTimeout(timeout); reject(new Error('Không tải được OCR. Hãy kiểm tra kết nối mạng.')); };
-        document.head.append(element);
-      }).catch(error => { tesseractScript = null; throw error; });
+      tesseractScript ||= loadOcrScript(ocrAssets ? ocrAssets+'tesseract.min.js' :
+        'https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js')
+        .catch(error=>{tesseractScript=null;throw error;});
       await tesseractScript;
     }
-    workerPromise ||= Tesseract.createWorker(['vie','eng'], 1, {
-      logger: event => {
-        if (event.status && event.status !== 'recognizing text') activeStatus?.('OCR · ' + Math.round((event.progress || 0) * 100) + '%');
+    workerPromise ||= (async()=>{
+      let rejectWorker;
+      const failure=new Promise((_,reject)=>{rejectWorker=reject;});
+      const task=Tesseract.createWorker(['vie','eng'],1,{
+        ...(ocrAssets?{workerPath:ocrAssets+'worker.min.js',workerBlobURL:false,corePath:ocrAssets,
+          langPath:ocrAssets,cacheMethod:'none'}:{}),
+        errorHandler:error=>rejectWorker(new Error(String(error))),
+        logger:event=>{
+          if(event.status==='loading language traineddata')activeStatus?.('Đang tải ngôn ngữ OCR · '+
+            Math.round((event.progress||0)*100)+'%');
+        }
+      });
+      try {
+        return await withTimeout(Promise.race([task,failure]),55000,'Hết thời gian khởi động bộ đọc ảnh. Bấm Đọc lại ảnh để thử lại.');
+      }catch(error){
+        void task.then(ocr=>ocr.terminate()).catch(()=>{});
+        throw error;
       }
-    }).catch(e => { workerPromise = null; throw e; });
+    })().catch(error=>{workerPromise=null;throw error;});
     return workerPromise;
   }
 
@@ -732,20 +765,32 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
   }
 
   async function scanLocal(files,catalog,status) {
-    const candidates=new Map(), conflicts=new Set();
+    const candidates=new Map(), conflicts=new Set(), images=[];
+    let ocr=null, unavailable=null;
     for(let i=0;i<files.length;i++) {
-      status('Đọc ảnh '+(i+1)+'/'+files.length+'…');
-      const image=await imageFromFile(files[i]);
+      status('Đang đọc ảnh '+(i+1)+'/'+files.length+'…');
+      let image;
       try {
+        image=await withTimeout(imageFromFile(files[i]),12000,'Mở ảnh mất quá nhiều thời gian.');
         const layout=cardsFrom(image);
-        const ocr=await worker();
-        status('Phân tích ảnh '+(i+1)+'/'+files.length+'…');
-        const result=layout?.cards.length ? await treasureScan(layout.sheet,layout.cards,catalog,ocr) :
-          await readText(image,layout?.sheet,ocr);
+        if(unavailable)throw unavailable;
+        if(!ocr) {
+          try{ocr=await worker();}
+          catch(error){unavailable=error;throw error;}
+        }
+        status('Đang phân tích ảnh '+(i+1)+'/'+files.length+'…');
+        const result=await withTimeout(layout?.cards.length ? treasureScan(layout.sheet,layout.cards,catalog,ocr) :
+          readText(image,layout?.sheet,ocr),45000,'Đọc ảnh mất quá nhiều thời gian.');
+        const fields=Object.entries(result).reduce((sum,[key,value])=>
+          sum+(value&&typeof value==='object'?Object.keys(value).length:Number(value!==undefined&&value!==null)),0);
+        images.push({number:i+1,fields});
         collect(candidates,conflicts,result);
-      } finally { image.close?.(); }
+      } catch(error) {
+        images.push({number:i+1,error:error.message || 'Không mở hoặc đọc được ảnh.'});
+        if(ocr){void ocr.terminate().catch(()=>{});ocr=null;workerPromise=null;}
+      } finally { image?.close?.(); }
     }
-    const result={conflicts:conflicts.size};
+    const result={conflicts:conflicts.size,images};
     for(const [entry,{key,name,value}] of candidates){
       if(conflicts.has(entry))continue;
       if(name===undefined)result[key]=value;
@@ -1540,8 +1585,8 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       '<div id="member-photos">' + card(personal ? 'Cập nhật từ ảnh' : 'Nhập ảnh game', '<label class="field">Chọn ảnh hồ sơ, bảo vật hoặc quân bị' +
         '<input id="scan-files" type="file" accept="image/*" multiple></label><div id="scan-previews" class="scan-preview"></div>' +
         actions(btn('Đọc ảnh', 'type="button" id="scan" disabled') + '<span id="scan-status" class="muted" role="status"></span>') +
-        '<div id="scan-review" class="actions" hidden></div>',
-        'Kết quả được đưa vào phiếu đối chiếu trước khi chốt. Chọn ảnh rõ, đủ ô và dòng thông tin.') + '</div>' +
+        '<div id="scan-report" class="actions" hidden></div><div id="scan-review" class="actions" hidden></div>',
+        'Chọn ảnh và đợi trang tự đọc. Sau đó đối chiếu kết quả trước khi bấm Chốt cập nhật.') + '</div>' +
       card('Bảo vật', '<div id="treasures" class="stack">' + D.groupKeys.map(groupMarkup).join('') + '</div>',
         'Chạm các lỗ tròn để điều chỉnh. Vị trí đã kích hoạt sáng xanh lá.') +
       card('Quân bị', '<p id="army-points" class="points"></p><form class="actions" id="military-fields">' + militaryMarkup() + '</form>') +
@@ -1659,12 +1704,16 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     const scan = q('#scan');
     const panel = q('#scan-review');
     const message = q('#scan-status');
+    const report = q('#scan-report');
     picker.addEventListener('change', () => {
       clearScan();
       panel.hidden = true;
+      report.hidden = true;
+      q('#scan-previews').innerHTML='';
       picker.setCustomValidity('');
       const files = [...picker.files];
-      if (files.length > 12 || files.some(file => file.size > 14 * 1024 * 1024 || !file.type.startsWith('image/'))) {
+      if (files.length > 12 || files.some(file => file.size > 14 * 1024 * 1024 || !(file.type.startsWith('image/') ||
+          !file.type && /\.(jpe?g|png|webp|heic|heif|avif|gif|bmp)$/i.test(file.name)))) {
         message.textContent = 'Chọn tối đa 12 ảnh, mỗi ảnh tối đa 14 MB.';
         scan.disabled = true;
         return;
@@ -1674,13 +1723,16 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       q('#scan-previews').innerHTML = scanPreviews.map((url,i) =>
         '<img src="' + escape(url) + '" alt="Ảnh ' + (i + 1) + '">').join('');
       scan.disabled = !files.length;
-      message.textContent = files.length ? files.length + ' ảnh sẵn sàng' : '';
+      message.textContent = '';
+      if(files.length)void analyze();
     });
-    scan.addEventListener('click', async () => {
+    async function analyze() {
+      if(scan.disabled||!scanFiles.length)return;
       const active = draft;
       const files = [...scanFiles];
       pending = null;
       panel.hidden = true;
+      report.hidden = true;
       scan.disabled = true;
       picker.disabled = true;
       message.textContent = 'Đang chuẩn bị nhận dạng ảnh…';
@@ -1695,6 +1747,11 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
         if (personalEditing) pending = pending.filter(item => item.kind !== 'profile' || !['id','name'].includes(item.key));
         message.textContent = (pending.length ? pending.length + ' giá trị đọc được.' : 'Chưa đọc được giá trị đủ rõ.') +
           (result.conflicts ? ' ' + result.conflicts + ' giá trị giữa các ảnh mâu thuẫn và đã được bỏ qua.' : '');
+        if (result.images?.length) {
+          report.hidden = false;
+          report.innerHTML = '<ul class="hint">'+result.images.map(image=>'<li>Ảnh '+image.number+' · '+
+            escape(image.error || (image.fields ? 'Đọc được '+image.fields+' mục' : 'Không có mục tính điểm V1 đọc được'))+'</li>').join('')+'</ul>';
+        }
         if (pending.length) showImageReview(panel);
         else {
           pending = null;
@@ -1707,10 +1764,12 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       } finally {
         if (scan.isConnected && draft === active) {
           scan.disabled = !scanFiles.length;
+          scan.textContent = 'Đọc lại ảnh';
           picker.disabled = false;
         }
       }
-    });
+    }
+    scan.addEventListener('click', analyze);
   }
 
   function showImageReview(panel) {
