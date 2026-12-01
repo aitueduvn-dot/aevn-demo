@@ -12,3 +12,5 @@ Trong V1, vào Sự kiện để tạo lịch, đăng ký thành viên, quản l
 Mục Sự kiện chung cho phép thành viên nhập ID từ thiết bị của mình. Ban tổ chức công bố link và xem danh sách chung sau khi đăng nhập. Sự kiện trên thiết bị vẫn có thể dùng riêng.
 
 V1 có hai lối vào. Thành viên sử dụng ID game để xem hồ sơ công khai và mở lịch sự kiện. Admin dùng tài khoản riêng để quản lý sự kiện và quỹ trên Firebase.
+
+Hồ sơ thành viên có xem chi tiết và cập nhật từ ảnh. Dữ liệu cá nhân do thành viên nhập được lưu theo ID trong trình duyệt, sau khi đối chiếu và chốt.

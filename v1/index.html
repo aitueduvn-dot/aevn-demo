@@ -806,7 +806,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
   const localDay = value => (value ? new Date(Date.parse(value) + 25200000) : new Date(Date.now() + 25200000)).toISOString().slice(0, 10);
   const dateAtNoon = value => value + 'T12:00:00+07:00';
   let state = D.baseState();
-  let draft = null, originalId = null, scanFiles = [], scanPreviews = [], pending = null;
+  let draft = null, originalId = null, personalEditing = false, scanFiles = [], scanPreviews = [], pending = null;
   let storageAvailable = true, startupMessage = '', firstVisit = false;
 
   try {
@@ -1507,8 +1507,9 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
   }
 
   function profileFields() {
-    return fields(input('Tên nhân vật', 'name', draft.name, 'required maxlength="100"') +
-      input('ID game', 'id', draft.id, 'required inputmode="numeric" pattern="[0-9]{1,24}" maxlength="24"') +
+    const locked = personalEditing ? ' readonly' : '';
+    return fields(input('Tên nhân vật', 'name', draft.name, 'required maxlength="100"'+locked) +
+      input('ID game', 'id', draft.id, 'required inputmode="numeric" pattern="[0-9]{1,24}" maxlength="24"'+locked) +
       input('Level', 'level', draft.level, 'min="1" max="999" step="1"' + (draft.legacy ? '' : ' required'), 'number') +
       select('Hệ chính', 'classId', classOptions(draft.classId), draft.legacy ? '' : 'required') +
       input('Ngày cập nhật', 'updatedAt', localDay(draft.updatedAt), 'required max="' + localDay() + '"', 'date'));
@@ -1519,8 +1520,9 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       'min="0" max="1000000000" placeholder="Chưa nhập" step="' + (['hp','atk'].includes(key) ? '1' : 'any') + '"', 'number')).join(''));
   }
 
-  function profile(id) {
-    const existing = id === 'new' ? null : state.members.find(member => member.id === id);
+  function profile(id, personal = false) {
+    personalEditing = personal;
+    const existing = personal ? personalProfile() : id === 'new' ? null : state.members.find(member => member.id === id);
     if (id !== 'new' && !existing) {
       view.innerHTML = heading('Hồ sơ không tồn tại') + link('Về danh sách', '#members', 'alt');
       return;
@@ -1530,20 +1532,21 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     draft = existing ? D.clone(existing) : D.emptyMember();
     const headingName = existing ? existing.name : 'Thêm thành viên';
     view.innerHTML = heading(headingName, existing ? 'ID ' + existing.id + ' · ' + classText(existing) : 'Nhập tay hoặc dùng ảnh chụp game.',
-      link('Thành viên', '#members', 'alt')) +
+      personal ? link('Về hồ sơ', '#home', 'alt') : link('Thành viên', '#members', 'alt')) +
       '<div class="stack"><section class="card row split"><div><p class="muted">Tổng điểm V1</p>' +
       '<div id="profile-score" class="points-big" aria-live="polite"></div></div><div id="profile-coverage"></div></section>' +
+      (personal ? '<div class="hint">Quân bị, bảo vật và lịch sử cập nhật ở đây được lưu trên trình duyệt này theo ID game.</div>' : '') +
       legacyMarkup(draft) + card('Thông tin nhân vật', '<form id="profile-fields">' + profileFields() + '</form>') +
-      card('Nhập ảnh game', '<label class="field">Chọn ảnh hồ sơ, bảo vật hoặc quân bị' +
+      '<div id="member-photos">' + card(personal ? 'Cập nhật từ ảnh' : 'Nhập ảnh game', '<label class="field">Chọn ảnh hồ sơ, bảo vật hoặc quân bị' +
         '<input id="scan-files" type="file" accept="image/*" multiple></label><div id="scan-previews" class="scan-preview"></div>' +
         actions(btn('Đọc ảnh', 'type="button" id="scan" disabled') + '<span id="scan-status" class="muted" role="status"></span>') +
         '<div id="scan-review" class="actions" hidden></div>',
-        'Kết quả được đưa vào phiếu đối chiếu trước khi chốt. Chọn ảnh rõ, đủ ô và dòng thông tin.') +
+        'Kết quả được đưa vào phiếu đối chiếu trước khi chốt. Chọn ảnh rõ, đủ ô và dòng thông tin.') + '</div>' +
       card('Bảo vật', '<div id="treasures" class="stack">' + D.groupKeys.map(groupMarkup).join('') + '</div>',
         'Chạm các lỗ tròn để điều chỉnh. Vị trí đã kích hoạt sáng xanh lá.') +
       card('Quân bị', '<p id="army-points" class="points"></p><form class="actions" id="military-fields">' + militaryMarkup() + '</form>') +
       card('', '<div class="row split">' + btn('Chốt cập nhật', 'type="button" id="save-member"') +
-        (existing ? btn('Xóa thành viên', 'type="button" id="delete-member"', 'bad') : '') + '</div>') +
+        (existing && !personal ? btn('Xóa thành viên', 'type="button" id="delete-member"', 'bad') : '') + '</div>') +
       card('Lịch sử điểm', historyMarkup(draft)) + '</div>';
     q('#military-fields').addEventListener('input', event => {
       const field = event.target;
@@ -1596,9 +1599,10 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     if (!form.reportValidity() || !military.reportValidity()) return null;
     const basic = new FormData(form);
     const next = D.clone(draft);
-    const name = basic.get('name').trim(), id = basic.get('id').trim();
+    const name = personalEditing ? signedMember?.name : basic.get('name').trim();
+    const id = personalEditing ? signedMember?.id : basic.get('id').trim();
     if (!name || !D.validId(id)) throw new Error('Tên và ID game hợp lệ là bắt buộc.');
-    if (state.members.some(member => member.id === id && member.id !== originalId)) throw new Error('ID game này đã có hồ sơ.');
+    if (!personalEditing && state.members.some(member => member.id === id && member.id !== originalId)) throw new Error('ID game này đã có hồ sơ.');
     next.id = id;
     next.name = name;
     next.level = basic.get('level') ? Number(basic.get('level')) : null;
@@ -1620,6 +1624,13 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       const total = D.score(nextMember, state).total;
       nextMember.history.push({ at: nextMember.updatedAt, total, reason: fromImage ? 'Nhập từ ảnh đã xác nhận' : 'Cập nhật thủ công' });
       nextMember.history.sort((a,b) => Date.parse(a.at) - Date.parse(b.at));
+      if (personalEditing) {
+        const persisted=savePersonal(nextMember);
+        go('#profile');
+        notice(persisted ? 'Đã lưu hồ sơ trên thiết bị · '+amount(total)+' điểm.' :
+          'Đã lưu trong phiên này · '+amount(total)+' điểm. Trình duyệt đang chặn lưu sau khi đóng trang.',!persisted);
+        return true;
+      }
       const next = D.clone(state);
       const index = next.members.findIndex(member => member.id === originalId);
       if (index < 0) next.members.push(nextMember);
@@ -1681,6 +1692,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
         const basic = new FormData(q('#profile-fields'));
         pending = D.patchFromImage(result, state, { ...draft, id: basic.get('id'), name: basic.get('name'),
           level: basic.get('level') ? Number(basic.get('level')) : null, classId: basic.get('classId') || null });
+        if (personalEditing) pending = pending.filter(item => item.kind !== 'profile' || !['id','name'].includes(item.key));
         message.textContent = (pending.length ? pending.length + ' giá trị đọc được.' : 'Chưa đọc được giá trị đủ rõ.') +
           (result.conflicts ? ' ' + result.conflicts + ' giá trị giữa các ảnh mâu thuẫn và đã được bỏ qua.' : '');
         if (pending.length) showImageReview(panel);
@@ -1920,14 +1932,68 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     return D.mergePublicFirebase(D.baseState(),[{id,name,oldScore:number}]).next.members[0];
   }
 
+  const deviceProfiles = new Map();
+  const memberProfileKey = id => 'aevn-member-profile-v1:' + id;
+
+  function validateDeviceProfile(record) {
+    return D.validate({schema:1,rules:state.rules,catalog:state.catalog,members:[record],events:[]}).members[0];
+  }
+
+  function personalProfile() {
+    const identity = signedMember;
+    const id = identity.id;
+    let saved = deviceProfiles.get(id);
+    if (!saved) {
+      try { saved = JSON.parse(localStorage.getItem(memberProfileKey(id))); } catch {}
+    }
+    if (!saved) return D.clone(identity);
+    try {
+      return validateDeviceProfile({
+        ...D.emptyMember(),
+        level:saved.level, classId:saved.classId, updatedAt:saved.updatedAt,
+        holes:Object.fromEntries(state.catalog.filter(item=>Object.hasOwn(saved.holes||{},item.id))
+          .map(item=>[item.id,saved.holes[item.id]])),
+        military:saved.military, history:saved.history,
+        id, name:identity.name, legacy:identity.legacy
+      });
+    } catch {
+      return D.clone(identity);
+    }
+  }
+
+  function savePersonal(member) {
+    const error='Hồ sơ này chỉ lưu được cho ID đang mở.';
+    if (accessMode!=='member' || !signedMember || member.id!==signedMember.id) throw new Error(error);
+    const current=validateDeviceProfile({...member,id:signedMember.id,name:signedMember.name,legacy:signedMember.legacy});
+    const { level,classId,updatedAt,holes,military,history }=current;
+    const snapshot={level,classId,updatedAt,holes,military,history};
+    deviceProfiles.set(current.id,snapshot);
+    try {
+      localStorage.setItem(memberProfileKey(current.id),JSON.stringify(snapshot));
+      return true;
+    } catch {return false;}
+  }
+
+  function openMemberProfile(focusPhoto) {
+    if (!signedMember) {showAccessLogin();return;}
+    profile(signedMember.id,true);
+    if (focusPhoto) requestAnimationFrame(()=>q('#member-photos')?.scrollIntoView({block:'start'}));
+  }
+
   function memberHome() {
     const member=signedMember;
     if(!member){showAccessLogin();return;}
+    const local=personalProfile();
+    const score=D.score(local,state).total;
     view.innerHTML=heading(member.name,'Hồ sơ thành viên · ID '+member.id,link('Đăng ký sự kiện','#join'))+
       '<div class="stack">'+card('Thông tin trong game',
         '<div class="metrics">'+tile('ID game',member.id,true)+tile('Điểm Firebase',
           Number.isFinite(member.legacy.oldScore)?amount(member.legacy.oldScore):'—')+'</div>',
         'Thông tin được lấy từ danh sách công khai của quân đoàn.')+
+      card('Hồ sơ chi tiết', '<div class="metrics">'+tile('Điểm V1',local.updatedAt?amount(score):'Chưa nhập',true)+
+        tile('Cập nhật gần nhất',date(local.updatedAt))+'</div>'+actions(
+          link('Cập nhật từ ảnh','#profile/anh')+link('Xem chi tiết','#profile','alt')),
+        'Xem level, hệ chính, quân bị, bảo vật và lịch sử cập nhật trên thiết bị.')+
       card('Sự kiện chung',link('Xem và đăng ký sự kiện','#join','alt'),
         'Mở lịch sự kiện để chọn chương trình đang nhận đăng ký.')+'</div>';
   }
@@ -2155,18 +2221,22 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
 
   function route() {
     const route = location.hash.slice(1) || 'home';
-    const page = route.startsWith('member/') ? 'members' : (route.startsWith('event/') || route.startsWith('join') || route.startsWith('organizer')) ? 'events' : route;
+    const page = route.startsWith('profile') ? 'home' : route.startsWith('member/') ? 'members' : (route.startsWith('event/') || route.startsWith('join') || route.startsWith('organizer')) ? 'events' : route;
     for (const item of qa('[data-view]')) {
       if (item.dataset.view === page) item.setAttribute('aria-current', 'page');
       else item.removeAttribute('aria-current');
     }
     navAccess(route);
-    if (!route.startsWith('member/')) { draft = null; clearScan(); }
+    if (!route.startsWith('member/')) { draft = null; personalEditing = false; clearScan(); }
     if (route === 'login') { showAccessLogin(); return; }
     if (route === 'fund') { renderFund(); return; }
     const publicEvent = route === 'join' || route.startsWith('join/');
     if (!publicEvent && accessMode === 'guest') { showAccessLogin(route.startsWith('organizer') ? 'admin' : 'member'); return; }
-    if (!publicEvent && accessMode === 'member') { memberHome(); return; }
+    if (!publicEvent && accessMode === 'member') {
+      if(route==='profile'||route==='profile/anh') openMemberProfile(route==='profile/anh');
+      else memberHome();
+      return;
+    }
     if (route.startsWith('member/')) profile(route.slice('member/'.length));
     else if (route.startsWith('event/')) eventDetail(route.slice('event/'.length));
     else if (route === 'join') renderSharedList();
