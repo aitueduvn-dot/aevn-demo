@@ -6,3 +6,5 @@ Trang Tổng quan Firebase đọc các số tổng theo lần chốt gần nhấ
 [Mở ứng dụng quản lý V1](https://aitueduvn-dot.github.io/aevn-demo/v1/). V1 lưu dữ liệu theo trình duyệt và nhập hồ sơ bằng JSON. Các trường quản lý và ảnh người dùng được xử lý trong trang V1.
 
 V1 tự nạp danh sách công khai Firebase khi mở lần đầu. Có thể nạp lại trong Cài đặt. Điểm Firebase được lưu để đối chiếu với điểm V1. Các chỉnh sửa V1 chỉ lưu trên thiết bị.
+
+Trong V1, vào Sự kiện để tạo lịch, đăng ký thành viên, quản lý số chỗ và đóng đăng ký. Dữ liệu sự kiện lưu trong trình duyệt và có trong bản sao lưu JSON.

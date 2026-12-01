@@ -20,11 +20,11 @@
 .btn:hover{filter:brightness(1.09)} .btn:disabled{opacity:.48;cursor:progress}.btn.alt{background:var(--soft);color:var(--text);border-color:#514161}.btn.bad{background:#42212e;color:#ffb4b8;border-color:#783d4f}.btn.small{font-size:.82rem;min-height:40px;padding:7px 10px}
 .fields{display:grid;gap:11px;grid-template-columns:repeat(auto-fit,minmax(min(165px,100%),1fr))}.field{display:grid;align-content:start;gap:5px;font-size:.82rem;font-weight:680;color:#e3d6ee;min-width:0}
 input:not([type=checkbox]), select,textarea{width:100%;min-width:0;min-height:44px;border:1px solid #514161;background:#171221;color:var(--text);padding:9px 11px;border-radius:9px;font-size:16px}input[readonly]{color:var(--muted)} input[type=file]{padding:10px;font-size:.9rem}input[type=file]::file-selector-button{font:inherit;background:var(--soft);color:var(--text);border:1px solid var(--line);border-radius:6px;margin-right:8px;padding:6px} input[type=checkbox]{width:20px;height:20px;accent-color:#53d69d;flex:none}
-.empty{padding:15px 0;color:var(--muted)} .badge{padding:4px 8px;display:inline-block;border-radius:20px;font-size:.72rem;border:1px solid #624d61;background:#3a263b;color:#f1c98c;white-space:nowrap}.badge.ready{border-color:#386a58;background:#1c382f;color:#98efbe}.badge.late{border-color:#704552;color:#ffc0a9}
+.event-notes{white-space:pre-line;overflow-wrap:anywhere}.empty{padding:15px 0;color:var(--muted)} .badge{padding:4px 8px;display:inline-block;border-radius:20px;font-size:.72rem;border:1px solid #624d61;background:#3a263b;color:#f1c98c;white-space:nowrap}.badge.ready{border-color:#386a58;background:#1c382f;color:#98efbe}.badge.late{border-color:#704552;color:#ffc0a9}
 .list{display:grid;gap:0}.list-item{padding:11px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;align-items:center;min-width:0}.list-item:last-child{border-bottom:0}.person{display:flex;gap:10px;align-items:center;min-width:0}.avatar{width:37px;height:37px;flex:none;display:grid;place-items:center;border:1px solid #60506b;border-radius:11px;background:#382842;color:var(--gold);font-weight:790}.person strong,.person small{display:block;overflow-wrap:anywhere}.points{color:var(--gold);font-size:1.03rem;white-space:nowrap;font-variant-numeric:tabular-nums}.points-big{font-size:clamp(2.3rem,10vw,4rem);line-height:1;color:var(--gold);font-variant-numeric:tabular-nums;font-weight:850;letter-spacing:-.06em}.group{border:1px solid var(--line);border-radius:12px;overflow:hidden}.group>summary{cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 13px;font-weight:720;background:#261d34;list-style:none}.group>summary::before{content:"＋";color:var(--gold)}.group[open]>summary::before{content:"−"}.group>summary .title{margin-right:auto}.group-body{padding:0 12px 12px}.treasure-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}.treasure-row:last-of-type{border-bottom:0}.treasure-caption{flex:1 1 142px}.treasure-caption strong,.treasure-caption small{display:block}.sockets{display:flex;gap:2px;flex-wrap:wrap}.socket{width:35px;height:40px;display:grid;place-items:center;border:0;background:transparent;padding:0;color:#a9979d}.socket::before{content:"";width:20px;height:20px;border-radius:50%;border:1px solid #80624d;background:#332420;box-shadow:inset 0 1px 6px #130d10}.socket.on::before{border-color:#89e8a9;background:radial-gradient(circle at 35% 27%,#a0f0b8,#30bf72 37%,#194b3d 74%);box-shadow:0 0 8px #3dbf704a}.socket:hover::before{border-color:var(--gold)}.socket[aria-pressed=true]{color:var(--green)}
 .scroll{overflow:auto}table{border-collapse:collapse;width:100%;font-size:.88rem}th,td{padding:10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}th{background:#282034;color:#e2d4ed;white-space:nowrap}td:first-child{white-space:nowrap}td a{color:var(--gold)}tr:last-child td{border-bottom:0}
 .notice{padding:11px 13px;margin-bottom:12px;border:1px solid #3d6a54;background:#19382f;color:#c7f6da;border-radius:11px;white-space:pre-line}.notice.error,.hint.warn{background:#402632;color:#ffccbd;border-color:#73404e}.hint{padding:11px 13px;border:1px solid #544263;border-radius:10px;background:#251e33;color:var(--muted);font-size:.88rem}.hint p+p{margin-top:5px}.scan-preview{display:flex;gap:8px;overflow:auto;margin-top:10px}.scan-preview img{width:105px;height:76px;object-fit:contain;background:#1b1524;border:1px solid var(--line);border-radius:8px}.review-row{display:grid;grid-template-columns:auto minmax(105px,1fr) minmax(90px,.65fr);gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.review-row input,.review-row select{min-height:42px}.change.up{color:var(--green)}.change.down{color:var(--danger)}
-.bottom{position:fixed;z-index:10;bottom:0;left:0;right:0;background:#15101fee;border-top:1px solid #4a3b55;backdrop-filter:blur(18px);padding:5px 9px calc(5px + env(safe-area-inset-bottom))}.bottom-inner{max-width:580px;margin:auto;display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.nav-item{display:grid;justify-items:center;align-content:center;gap:3px;min-height:54px;border-radius:10px;color:#d0bdda;font-weight:700;font-size:clamp(.64rem,2.7vw,.78rem);white-space:nowrap}.nav-item .icon{font-size:1.05rem;line-height:1.1}.nav-item[aria-current=page]{background:#38283d;color:#f4cf8c}.nav-item:hover{background:#2d2339}
+.bottom{position:fixed;z-index:10;bottom:0;left:0;right:0;background:#15101fee;border-top:1px solid #4a3b55;backdrop-filter:blur(18px);padding:5px 9px calc(5px + env(safe-area-inset-bottom))}.bottom-inner{max-width:580px;margin:auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}.nav-item{display:grid;justify-items:center;align-content:center;gap:3px;min-height:54px;border-radius:10px;color:#d0bdda;font-weight:700;font-size:clamp(.64rem,2.7vw,.78rem);white-space:nowrap}.nav-item .icon{font-size:1.05rem;line-height:1.1}.nav-item[aria-current=page]{background:#38283d;color:#f4cf8c}.nav-item:hover{background:#2d2339}
 dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radius:16px;padding:20px;max-width:min(92vw,480px);box-shadow:0 16px 70px #08050c}dialog::backdrop{background:#0a0715b9}dialog p{margin-top:10px;color:var(--muted)}
 @media(min-width:700px){.metrics{grid-template-columns:repeat(4,minmax(0,1fr))}.columns{grid-template-columns:repeat(2,minmax(0,1fr))}.hero h1{max-width:20ch}.metric{padding:17px}.treasure-row{flex-wrap:nowrap}} @media(max-width:350px){.btn{padding-inline:10px}.socket{width:31px}.storage{display:none}} @media(prefers-reduced-motion:no-preference){html:focus-within{scroll-behavior:smooth}}
 </style>
@@ -42,6 +42,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
   <div class="bottom-inner">
     <a class="nav-item" href="#home" data-view="home"><span class="icon" aria-hidden="true">◈</span>Tổng quan</a>
     <a class="nav-item" href="#members" data-view="members"><span class="icon" aria-hidden="true">♟</span>Thành viên</a>
+    <a class="nav-item" href="#events" data-view="events"><span class="icon" aria-hidden="true">▣</span>Sự kiện</a>
     <a class="nav-item" href="#rank" data-view="rank"><span class="icon" aria-hidden="true">♜</span>Xếp hạng</a>
     <a class="nav-item" href="#settings" data-view="settings"><span class="icon" aria-hidden="true">⚙</span>Cài đặt</a>
   </div>
@@ -92,7 +93,8 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       rules: { groups: clone(groups), military: Object.fromEntries(militaryKeys.map(key =>
         [key, { divisor: key === 'hp' || key === 'atk' ? 1000 : 10, points: 1 }])), staleDays: 7 },
       catalog: lists.flatMap((names, index) => names.map(name => ({ id: treasureId(name), name, group: groupKeys[index] }))),
-      members: []
+      members: [],
+      events: []
     };
   }
 
@@ -125,8 +127,53 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     return { missingTreasures, missingMilitary, complete: !missingTreasures && !missingMilitary };
   }
 
+  function validateEvents(state) {
+    if (state.events === undefined) state.events = [];
+    required(Array.isArray(state.events), 'Danh sách sự kiện không hợp lệ.');
+    const known = new Set();
+    for (const event of state.events) {
+      required(event && typeof event.id === 'string' && /^[a-z0-9-]{1,64}$/.test(event.id) &&
+        !known.has(event.id) && typeof event.name === 'string' && event.name.trim() && event.name.length <= 120 &&
+        typeof event.description === 'string' && event.description.length <= 600 && validStamp(event.createdAt) &&
+        validStamp(event.startsAt) && (event.deadline === null || validStamp(event.deadline) &&
+        Date.parse(event.deadline) <= Date.parse(event.startsAt)) && typeof event.open === 'boolean' &&
+        (event.capacity === null || integer(event.capacity, 1, 100000)) && Array.isArray(event.registrations),
+        'Thông tin sự kiện không hợp lệ. Hạn đăng ký phải trước hoặc trùng giờ bắt đầu.');
+      known.add(event.id);
+      required(event.capacity === null || event.registrations.length <= event.capacity,
+        'Số chỗ tối đa không thể thấp hơn số người đã đăng ký.');
+      const registered = new Set();
+      for (const row of event.registrations) {
+        required(row && validId(row.memberId) && !registered.has(row.memberId) &&
+          typeof row.memberName === 'string' && row.memberName.trim() && row.memberName.length <= 100 &&
+          validStamp(row.at), 'Danh sách đăng ký không hợp lệ hoặc có ID trùng.');
+        registered.add(row.memberId);
+      }
+    }
+  }
+
+  function eventStatus(event, now = Date.now()) {
+    if (!event.open) return 'closed';
+    if (now >= Date.parse(event.deadline || event.startsAt)) return 'expired';
+    if (event.capacity !== null && event.registrations.length >= event.capacity) return 'full';
+    return 'open';
+  }
+
+  function registerEvent(state, eventId, memberId, at = stamp()) {
+    const next = clone(state);
+    const event = next.events.find(item => item.id === eventId);
+    const member = next.members.find(item => item.id === memberId);
+    required(event && member, 'Không tìm thấy sự kiện hoặc thành viên.');
+    required(!event.registrations.some(row => row.memberId === memberId), 'Thành viên này đã đăng ký.');
+    const status = eventStatus(event, Date.parse(at));
+    required(status === 'open', status === 'full' ? 'Sự kiện đã hết chỗ.' : 'Sự kiện đã đóng hoặc hết hạn đăng ký.');
+    event.registrations.push({ memberId, memberName:member.name, at });
+    return validate(next);
+  }
+
   function validate(state) {
     required(state?.schema === 1 && Array.isArray(state.members) && Array.isArray(state.catalog), 'Tệp không đúng cấu trúc sao lưu AEVN V1.');
+    validateEvents(state);
     required(integer(state.rules?.staleDays, 1, 365), 'Số ngày nhắc cập nhật phải từ 1 đến 365.');
     for (const key of groupKeys) {
       const rule = state.rules?.groups?.[key];
@@ -345,7 +392,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
   }
 
   globalThis.AEVN = { groups, groupKeys, labels, militaryKeys, classes, normalize, treasureId, stamp, clone,
-    integer, finite, validId, baseState, emptyMember, score, coverage, validate, migrateFirebase, mergePublicFirebase, examples, patchFromImage, parseText };
+    integer, finite, validId, baseState, emptyMember, score, coverage, validate, migrateFirebase, mergePublicFirebase, examples, patchFromImage, parseText, eventStatus, registerEvent };
 })();
 </script>
 <script id="aevn-vision">
@@ -956,6 +1003,144 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     render();
   }
 
+  const eventHref = id => '#event/' + id;
+  const eventLabels = { open:'Đang mở', closed:'Đã đóng', full:'Hết chỗ', expired:'Hết hạn' };
+
+  function eventBadge(event) {
+    const status = D.eventStatus(event);
+    return badge(eventLabels[status], status === 'open' ? 'ready' : 'late');
+  }
+
+  function localTime(iso) {
+    return iso ? new Date(Date.parse(iso)+25200000).toISOString().slice(0,16) : '';
+  }
+
+  function eventTime(value) {
+    if (!value || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return null;
+    const parsed = Date.parse(value + ':00+07:00');
+    return Number.isFinite(parsed) ? new Date(parsed).toISOString() : null;
+  }
+
+  function eventFields(event) {
+    return fields(input('Tên sự kiện', 'name', event?.name, 'required maxlength="120"') +
+      input('Bắt đầu (giờ Việt Nam)', 'startsAt', localTime(event?.startsAt), 'required', 'datetime-local') +
+      input('Hạn đăng ký (giờ Việt Nam)', 'deadline', localTime(event?.deadline), '', 'datetime-local') +
+      input('Số chỗ tối đa', 'capacity', event?.capacity, 'min="1" max="100000" step="1" placeholder="Không giới hạn"', 'number')) +
+      '<label class="field actions">Nội dung hoặc yêu cầu tham gia<textarea name="description" rows="3" maxlength="600">' +
+      escape(event?.description || '') + '</textarea></label>';
+  }
+
+  function eventList() {
+    const items = [...state.events].sort((a,b) => Date.parse(b.startsAt)-Date.parse(a.startsAt));
+    view.innerHTML = heading('Sự kiện', 'Lên lịch và quản lý danh sách thành viên tham gia.', link('Tạo sự kiện', '#event/new')) +
+      '<div class="hint">Sự kiện và lượt đăng ký được lưu trong trình duyệt này.</div><div class="actions">' +
+      card('Danh sách sự kiện', items.length ? '<div class="list">' + items.map(event =>
+        '<a class="list-item" href="' + eventHref(event.id) + '"><div><strong>' + escape(event.name) +
+        '</strong><br><small>' + escape(date(event.startsAt,true)) + ' · ' +
+        event.registrations.length + (event.capacity === null ? ' đăng ký' : '/' + event.capacity + ' chỗ') +
+        '</small></div>' + eventBadge(event) + '</a>').join('') + '</div>' :
+        empty('Chưa có sự kiện. Bấm Tạo sự kiện để bắt đầu.')) + '</div>';
+  }
+
+  function eventEditor(event) {
+    return '<form id="event-editor">' + eventFields(event) +
+      actions(btn(event ? 'Lưu sự kiện' : 'Tạo sự kiện')) + '</form>';
+  }
+
+  function bindEventEditor(existing) {
+    q('#event-editor').addEventListener('submit', e => {
+      e.preventDefault();
+      try {
+        const form = new FormData(e.currentTarget);
+        const startsAt = eventTime(form.get('startsAt'));
+        const deadline = eventTime(form.get('deadline'));
+        if (!startsAt || (form.get('deadline') && !deadline)) throw new Error('Vui lòng nhập ngày giờ hợp lệ.');
+        const cap = form.get('capacity');
+        const event = {
+          id:existing?.id ?? 'evt-' + Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join(''),
+          name:form.get('name').trim(), description:form.get('description').trim(), startsAt, deadline,
+          capacity:cap ? Number(cap) : null, open:existing?.open ?? true,
+          createdAt:existing?.createdAt ?? D.stamp(), registrations:existing?.registrations ?? []
+        };
+        const next = D.clone(state);
+        if (existing) next.events[next.events.findIndex(row => row.id === existing.id)] = event;
+        else next.events.push(event);
+        save(next);
+        go(eventHref(event.id));
+        afterSave(existing ? 'Đã lưu sự kiện.' : 'Đã tạo sự kiện.');
+      } catch (error) { notice(error.message,true); }
+    });
+  }
+
+  function eventDetail(id) {
+    const event = state.events.find(row => row.id===id);
+    const back = link('Danh sách sự kiện','#events','alt');
+    if (id === 'new') {
+      view.innerHTML = heading('Tạo sự kiện', '', back) + card('Thông tin sự kiện',eventEditor(null),
+        'Nếu bỏ trống hạn đăng ký, chương trình nhận đăng ký đến giờ bắt đầu.');
+      bindEventEditor(null);
+      return;
+    }
+    if (!event) {
+      view.innerHTML = heading('Không tìm thấy sự kiện','',back);
+      return;
+    }
+    const registered = new Set(event.registrations.map(row=>row.memberId));
+    const candidates = state.members.filter(member=>!registered.has(member.id)).sort((a,b)=>a.name.localeCompare(b.name,'vi'));
+    const status = D.eventStatus(event);
+    const registration = status !== 'open' ? empty(eventLabels[status] + '. Hiện chưa thể thêm lượt đăng ký.') :
+      candidates.length ? '<form id="event-register">' + select('Thành viên','memberId',
+        opt('','Chọn thành viên') + candidates.map(member=>opt(member.id,member.name+' · '+member.id)).join(''),'required') +
+        actions(btn('Đăng ký tham gia')) + '</form>' :
+        empty(state.members.length ? 'Tất cả thành viên đã đăng ký.' : 'Chưa có thành viên để đăng ký.') +
+          (!state.members.length ? actions(link('Thêm hoặc nạp thành viên','#members','alt')) : '');
+    const rows = event.registrations.map(row=>{
+      const member = state.members.find(member=>member.id===row.memberId);
+      const name = escape(member?.name || row.memberName);
+      return [member ? '<a href="'+memberHref(row.memberId)+'">'+name+'</a>' : name,
+        escape(row.memberId),escape(date(row.at,true)),btn('Hủy lượt','type="button" data-cancel-event="'+escape(row.memberId)+'"','alt small')];
+    });
+    const choices = event.open || Date.now()<Date.parse(event.deadline || event.startsAt)
+      ? btn(event.open?'Đóng đăng ký':'Mở đăng ký','type="button" id="event-toggle"','alt') : '';
+    view.innerHTML = heading(event.name,'',back) + '<div class="stack">' +
+      card('', '<div class="row split">'+eventBadge(event)+'<strong class="points">'+event.registrations.length +
+        (event.capacity===null?' đăng ký':'/'+event.capacity+' chỗ')+'</strong></div>' +
+        '<p class="muted actions">Bắt đầu · '+escape(date(event.startsAt,true))+'</p><p class="muted">Hạn đăng ký · '+
+        escape(date(event.deadline || event.startsAt,true))+'</p>' +
+        (event.description?'<p class="actions event-notes">'+escape(event.description)+'</p>':'') +
+        (choices ? actions(choices) : '')) +
+      card('Đăng ký thành viên',registration) +
+      card('Danh sách tham gia',table(['Thành viên','ID','Lúc đăng ký','Thao tác'],rows,'Chưa có thành viên đăng ký.')) +
+      card('', '<details class="group"><summary><span class="title">Sửa thông tin sự kiện</span></summary>' +
+        '<div class="group-body actions">'+eventEditor(event)+'</div></details>') + '</div>';
+    bindEventEditor(event);
+    q('#event-register')?.addEventListener('submit', e=>{
+      e.preventDefault();
+      try {
+        const memberId = new FormData(e.currentTarget).get('memberId');
+        save(D.registerEvent(state,event.id,memberId));
+        route();
+        afterSave('Đã đăng ký thành viên tham gia.');
+      } catch(error) {notice(error.message,true);}
+    });
+    q('#event-toggle')?.addEventListener('click',()=>{
+      const next=D.clone(state);
+      const row=next.events.find(item=>item.id===id);
+      row.open=!row.open;
+      if (row.open && Date.now()>=Date.parse(row.deadline || row.startsAt)) {
+        notice('Đã hết hạn. Sửa giờ bắt đầu hoặc hạn đăng ký trước khi mở lại.',true);
+        return;
+      }
+      save(next); route(); afterSave(row.open?'Đã mở đăng ký.':'Đã đóng đăng ký.');
+    });
+    qa('[data-cancel-event]').forEach(button=>button.addEventListener('click',async()=>{
+      if (!await confirmAction('Hủy lượt đăng ký?','Thành viên sẽ được bỏ khỏi danh sách tham gia sự kiện này.','Hủy lượt đăng ký')) return;
+      const next=D.clone(state), row=next.events.find(item=>item.id===id);
+      row.registrations=row.registrations.filter(item=>item.memberId!==button.dataset.cancelEvent);
+      save(next); route(); afterSave('Đã hủy lượt đăng ký.');
+    }));
+  }
+
   function rankings() {
     view.innerHTML = heading('Xếp hạng', 'Điểm tính theo công thức hiện tại và dữ liệu đã xác nhận.') +
       '<div class="stack">' + card('', fields(select('Hệ chính', 'filter', classOptions('', 'Tất cả các hệ') + opt('unknown', 'Chưa rõ hệ')) +
@@ -1180,7 +1365,16 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       const next = D.clone(state);
       const index = next.members.findIndex(member => member.id === originalId);
       if (index < 0) next.members.push(nextMember);
-      else next.members[index] = nextMember;
+      else {
+        next.members[index] = nextMember;
+        if (originalId !== nextMember.id) for (const event of next.events) {
+          const signup=event.registrations.find(row=>row.memberId===originalId);
+          if (signup) {
+            if (event.registrations.some(row=>row.memberId===nextMember.id)) throw new Error('ID mới đã có tên trong một sự kiện của thành viên này.');
+            signup.memberId=nextMember.id;
+          }
+        }
+      }
       save(next);
       go(memberHref(nextMember.id));
       afterSave('Đã chốt cập nhật · ' + amount(total) + ' điểm.');
@@ -1432,13 +1626,15 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
 
   function route() {
     const route = location.hash.slice(1) || 'home';
-    const page = route.startsWith('member/') ? 'members' : route;
+    const page = route.startsWith('member/') ? 'members' : route.startsWith('event/') ? 'events' : route;
     for (const item of qa('[data-view]')) {
       if (item.dataset.view === page) item.setAttribute('aria-current', 'page');
       else item.removeAttribute('aria-current');
     }
     if (!route.startsWith('member/')) { draft = null; clearScan(); }
     if (route.startsWith('member/')) profile(route.slice('member/'.length));
+    else if (route.startsWith('event/')) eventDetail(route.slice('event/'.length));
+    else if (page === 'events') eventList();
     else if (page === 'members') members();
     else if (page === 'rank') rankings();
     else if (page === 'settings') settings();
