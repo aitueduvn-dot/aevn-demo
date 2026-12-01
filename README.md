@@ -8,3 +8,5 @@ Trang Tổng quan Firebase đọc các số tổng theo lần chốt gần nhấ
 V1 tự nạp danh sách công khai Firebase khi mở lần đầu. Có thể nạp lại trong Cài đặt. Điểm Firebase được lưu để đối chiếu với điểm V1. Các chỉnh sửa V1 chỉ lưu trên thiết bị.
 
 Trong V1, vào Sự kiện để tạo lịch, đăng ký thành viên, quản lý số chỗ và đóng đăng ký. Dữ liệu sự kiện lưu trong trình duyệt và có trong bản sao lưu JSON.
+
+Mục Sự kiện chung cho phép thành viên nhập ID từ thiết bị của mình. Ban tổ chức công bố link và xem danh sách chung sau khi đăng nhập. Sự kiện trên thiết bị vẫn có thể dùng riêng.

@@ -1030,10 +1030,282 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       escape(event?.description || '') + '</textarea></label>';
   }
 
+  const sharedRoute = '#join';
+  const eventConfig = {
+    apiKey:'AIzaSyClc40ShCKY49QWptXZiqF0dUtblOxlBU4',
+    authDomain:'data-aevn.firebaseapp.com',
+    projectId:'data-aevn',
+    appId:'1:892803758502:web:4d5e084aaa22a096acb767'
+  };
+  let eventConnection;
+
+  function loadScript(file) {
+    return new Promise((resolve,reject)=>{
+      const script=document.createElement('script');
+      const timer=setTimeout(()=>{script.remove();reject(new Error('Không tải được kết nối Firebase.'));},15000);
+      script.src='https://www.gstatic.com/firebasejs/10.8.1/'+file;
+      script.onload=()=>{clearTimeout(timer);resolve();};
+      script.onerror=()=>{clearTimeout(timer);script.remove();reject(new Error('Không tải được kết nối Firebase.'));};
+      document.head.append(script);
+    });
+  }
+
+  async function sharedAccess() {
+    eventConnection ||= (async()=>{
+      await loadScript('firebase-app-compat.js');
+      await Promise.all([loadScript('firebase-firestore-compat.js'),loadScript('firebase-auth-compat.js')]);
+      const demo=location.hostname==='127.0.0.1' && new URLSearchParams(location.search).has('testShared');
+      const app=firebase.initializeApp(demo ? { ...eventConfig,projectId:'demo-aevn' } : eventConfig,'aevnShared');
+      const db=app.firestore(), auth=app.auth();
+      if(demo){ db.useEmulator('127.0.0.1',8080); auth.useEmulator('http://127.0.0.1:9099',{disableWarnings:true}); }
+      const ref=db.collection('aevnV1Shared').doc('v1');
+      return {db,auth,events:ref.collection('events'),signups:ref.collection('signups'),
+        owners:ref.collection('owners'),members:ref.collection('members'),value:firebase.firestore.FieldValue,
+        timestamp:firebase.firestore.Timestamp};
+    })().catch(error=>{eventConnection=null;throw error;});
+    return eventConnection;
+  }
+
+  const joinHref=id=>'#join/'+id;
+  const organizerHref=id=>'#organizer'+(id?'/'+id:'');
+  const eventIdValid=id=>/^evt-[a-f0-9]{24}$/.test(id);
+  const onlineEvent=snapshot=>({ id:snapshot.id,...snapshot.data() });
+  const stampText=stamp=>date(stamp?.toDate()?.toISOString(),true);
+  function onlineStatus(event) {
+    if(!event.open)return 'closed';
+    if(event.deadline.toMillis()<=Date.now())return 'expired';
+    if(event.capacity!==null&&event.count>=event.capacity)return 'full';
+    return 'open';
+  }
+  const onlineBadge=event=>badge(eventLabels[onlineStatus(event)],onlineStatus(event)==='open'?'ready':'late');
+
+  async function runShared(make) {
+    const current=location.hash;
+    const latest=++sharedViewRun;
+    view.innerHTML=heading('Sự kiện chung')+card('',empty('Đang kết nối Firebase…'));
+    const active=()=>current===location.hash && latest===sharedViewRun;
+    try {
+      const service=await sharedAccess();
+      const result=await make(service);
+      if(active())result();
+    } catch(error) {
+      if(active())view.innerHTML=heading('Sự kiện chung')+
+        card('Chưa tải được sự kiện',empty(error.message)+actions(btn('Thử lại','id="retry-shared"','alt')));
+      if(active())q('#retry-shared')?.addEventListener('click',route);
+    }
+  }
+
+  let sharedViewRun=0;
+  function renderSharedList() {
+    void runShared(async service=>{
+      const results=await service.events.orderBy('startsAt','desc').limit(60).get({source:'server'});
+      const list=results.docs.filter(item=>eventIdValid(item.id)).map(onlineEvent);
+      return ()=>{
+        view.innerHTML=heading('Đăng ký sự kiện','Chọn một sự kiện chung, sau đó nhập ID game của anh.',
+          link('Sự kiện của tôi','#events','alt'))+
+          card('Sự kiện của quân đoàn',list.length?'<div class="list">'+list.map(event=>
+            '<a class="list-item" href="'+joinHref(event.id)+'"><div><strong>'+escape(event.name)+'</strong><br><small>'+
+            escape(stampText(event.startsAt))+' · '+event.count+' lượt</small></div>'+onlineBadge(event)+'</a>').join('')+'</div>':
+            empty('Chưa có sự kiện chung được công bố.'))+
+          actions(link('Quản lý sự kiện chung',organizerHref(),'alt'));
+      };
+    });
+  }
+
+  function renderJoin(id) {
+    if(!eventIdValid(id)){view.innerHTML=heading('Không tìm thấy sự kiện')+link('Các sự kiện chung',sharedRoute,'alt');return;}
+    void runShared(async service=>{
+      const ref=service.events.doc(id);
+      const snapshot=await ref.get({source:'server'});
+      if(!snapshot.exists) return ()=>{view.innerHTML=heading('Không tìm thấy sự kiện')+link('Các sự kiện chung',sharedRoute,'alt');};
+      const event=onlineEvent(snapshot);
+      const status=onlineStatus(event);
+      return ()=>{
+        view.innerHTML=heading(event.name,'Đăng ký tham gia bằng ID game của chính anh.',link('Các sự kiện chung',sharedRoute,'alt'))+
+          '<div class="stack">'+card('',onlineBadge(event)+
+            '<p class="muted actions">Bắt đầu · '+escape(stampText(event.startsAt))+'</p>'+
+            '<p class="muted">Hạn đăng ký · '+escape(stampText(event.deadline))+'</p>'+
+            '<p class="muted">Đã đăng ký · '+event.count+(event.capacity===null?'':'/'+event.capacity)+'</p>'+
+            (event.description?'<p class="actions event-notes">'+escape(event.description)+'</p>':''))+
+          card('Tự đăng ký',status==='open'?'<form id="self-register">'+input('ID game','gameId','','required inputmode="numeric" pattern="[0-9]{1,24}" maxlength="24"')+
+            actions(btn('Xác nhận đăng ký'))+'</form>':empty(eventLabels[status]+'. Hiện không thể đăng ký.'))+'</div>';
+        q('#self-register')?.addEventListener('submit',async e=>{
+          e.preventDefault();
+          const form=e.currentTarget;
+          const gameId=String(new FormData(form).get('gameId')||'').trim();
+          if(!D.validId(gameId)){notice('Vui lòng nhập ID game hợp lệ.',true);return;}
+          const submit=form.querySelector('button');
+          submit.disabled=true;
+          try {
+            const batch=service.db.batch();
+            batch.update(ref,{count:service.value.increment(1)});
+            batch.update(service.signups.doc(id),'lastId',gameId,
+              new firebase.firestore.FieldPath('entries',gameId),{at:service.value.serverTimestamp()});
+            await batch.commit();
+            if(form.isConnected){
+              form.outerHTML='<p class="hint" role="status">Đăng ký thành công · ID '+escape(gameId)+'. Lượt đăng ký đã được lưu cho ban tổ chức.</p>';
+            }
+          } catch(error) {
+            if(form.isConnected) notice(error.code==='permission-denied' ?
+              'Không nhận được đăng ký. Kiểm tra ID game, lượt đăng ký trước đó và số chỗ còn lại.' :
+              'Chưa kết nối được Firebase. Vui lòng thử lại.',true);
+          } finally {if(submit.isConnected)submit.disabled=false;}
+        });
+      };
+    });
+  }
+
+  async function organizerUser(service) {
+    const user=await new Promise((resolve,reject)=>{
+      const clear=service.auth.onAuthStateChanged(user=>{clear();resolve(user);},reject);
+    });
+    return user && (await service.owners.doc(user.uid).get({source:'server'})).exists ? user : null;
+  }
+
+  function renderOrganizerLogin(service) {
+    view.innerHTML=heading('Ban tổ chức','Đăng nhập để công bố hoặc quản lý sự kiện chung.',link('Sự kiện','#events','alt'))+
+      card('Đăng nhập', '<form id="organizer-login">'+fields(
+        input('Email hoặc tên Admin','email','','required autocomplete="username" maxlength="160"')+
+        input('Mật khẩu','password','','required autocomplete="current-password"','password'))+
+        actions(btn('Đăng nhập'))+'</form>');
+    q('#organizer-login').addEventListener('submit',async e=>{
+      e.preventDefault();
+      const form=e.currentTarget, data=new FormData(form), submit=form.querySelector('button');
+      submit.disabled=true;
+      const login=String(data.get('email')).trim().toLowerCase();
+      try{
+        const result=await service.auth.signInWithEmailAndPassword(login==='admin'?'admin@data-aevn.firebaseapp.com':login,String(data.get('password')));
+        if(!(await service.owners.doc(result.user.uid).get({source:'server'})).exists) {
+          await service.auth.signOut();
+          throw new Error('Tài khoản chưa được cấp quyền tổ chức sự kiện.');
+        }
+        route();
+      }catch(error){
+        if(form.isConnected)notice(error.code?'Không đăng nhập được ban tổ chức. Kiểm tra tài khoản hoặc cấu hình Firebase.':error.message,true);
+      }finally{if(submit.isConnected) submit.disabled=false;}
+    });
+  }
+
+  async function freshSharedRoster(service) {
+    const roster=await getFirebaseRoster();
+    const fresh=D.mergePublicFirebase(D.baseState(),roster).next.members;
+    const known=new Set(fresh.map(member=>member.id));
+    const previous=await service.members.get({source:'server'});
+    const batch=service.db.batch();
+    if(fresh.length+previous.size>500) throw new Error('Danh sách quá lớn để cập nhật trong một lượt.');
+    for(const member of fresh) batch.set(service.members.doc(member.id),{name:member.name});
+    for(const row of previous.docs) if(!known.has(row.id)) batch.delete(row.ref);
+    await batch.commit();
+  }
+
+  async function publishEvent(service,local) {
+    if(!local||!eventIdValid(local.id))throw new Error('Tạo sự kiện trong V1 trước khi công bố.');
+    if(local.capacity!==null&&local.capacity>1000)throw new Error('Sự kiện chung hỗ trợ tối đa 1000 chỗ.');
+    if(Date.parse(local.deadline||local.startsAt)<=Date.now())throw new Error('Sửa hạn đăng ký trước khi công bố.');
+    await freshSharedRoster(service);
+    const ref=service.events.doc(local.id);
+    const attrs={name:local.name,description:local.description,startsAt:service.timestamp.fromDate(new Date(local.startsAt)),
+      deadline:service.timestamp.fromDate(new Date(local.deadline||local.startsAt)),capacity:local.capacity,open:local.open};
+    await service.db.runTransaction(async transaction=>{
+      const snapshot=await transaction.get(ref);
+      if(snapshot.exists){
+        const count=snapshot.data().count;
+        if(local.capacity!==null&&count>local.capacity)throw new Error('Số chỗ không thể ít hơn số lượt đăng ký.');
+        transaction.update(ref,attrs);
+      }else{
+        transaction.set(ref,{...attrs,count:0,createdAt:service.value.serverTimestamp()});
+        transaction.set(service.signups.doc(local.id),{lastId:'',entries:{}});
+      }
+    });
+  }
+
+  function signOutButton(service) {
+    q('#organizer-signout')?.addEventListener('click',async()=>{await service.auth.signOut();route();});
+  }
+
+  function organizerIndex(service,list) {
+    const local=state.events.map(event=>'<a class="list-item" href="'+organizerHref(event.id)+'">'+
+      escape(event.name)+'<small>'+escape(date(event.startsAt,true))+'</small></a>').join('');
+    view.innerHTML=heading('Quản lý sự kiện chung','Chọn sự kiện đã tạo trong V1 để công bố.',
+      btn('Đăng xuất','id="organizer-signout"','alt'))+'<div class="stack">'+
+      card('Sự kiện đã công bố',list.length?'<div class="list">'+list.map(event=>
+        '<a class="list-item" href="'+organizerHref(event.id)+'">'+escape(event.name)+onlineBadge(event)+'</a>').join('')+'</div>':
+        empty('Chưa công bố sự kiện nào.'))+
+      card('Sự kiện trên thiết bị',local?'<div class="list">'+local+'</div>':empty('Tạo sự kiện trên thiết bị để bắt đầu.'),
+        'Có thể công bố thông tin sự kiện để thành viên tự đăng ký.')+
+      actions(link('Tạo sự kiện','#event/new'))+'</div>';
+    signOutButton(service);
+  }
+
+  function organizerDetail(service,id,event,signups,names) {
+    const local=state.events.find(row=>row.id===id);
+    const url=new URL('https://aitueduvn-dot.github.io/aevn-demo/v1/');
+    url.hash=joinHref(id);
+    const rows=Object.entries(signups).sort(([,a],[,b])=>a.at.toMillis()-b.at.toMillis()).map(([memberId,entry])=>
+      [escape(names[memberId]||memberId),escape(memberId),escape(stampText(entry.at)),
+        btn('Hủy lượt','type="button" data-shared-cancel="'+escape(memberId)+'"','alt small')]);
+    view.innerHTML=heading(event?.name||local?.name||'Sự kiện chung','Dành cho ban tổ chức.',
+      link('Quản lý sự kiện chung',organizerHref(),'alt'))+'<div class="stack">'+
+      (local ? card(event?'Cập nhật từ sự kiện trên thiết bị':'Công bố cho thành viên',
+        btn(event?'Cập nhật thông tin đã công bố':'Công bố và lấy link','id="publish-shared"'),
+        'Tên, lịch, nội dung và số chỗ được cập nhật từ V1. Lượt đăng ký online được quản lý ở danh sách dùng chung.'):'')+
+      (event?card('Link thành viên tự đăng ký',input('Link đăng ký','join-url',url.href,'readonly id="online-link"')+
+        actions(btn('Sao chép link','id="copy-join"','alt')+link('Mở trang đăng ký',joinHref(id),'alt')+
+        btn(event.open?'Đóng đăng ký':'Mở đăng ký','id="toggle-shared"','alt')))+
+        card('Danh sách đăng ký dùng chung',table(['Thành viên','ID game','Lúc đăng ký','Thao tác'],rows,'Chưa có lượt đăng ký.')):'')+
+      '</div>';
+    q('#publish-shared')?.addEventListener('click',async e=>{
+      const button=e.currentTarget;button.disabled=true;
+      try{await publishEvent(service,local);route();notice('Đã lưu sự kiện chung. Sao chép link để gửi thành viên.');}
+      catch(error){notice(error.message,true);}
+      finally{if(button.isConnected)button.disabled=false;}
+    });
+    q('#copy-join')?.addEventListener('click',async()=>{
+      try{await navigator.clipboard.writeText(url.href);notice('Đã sao chép link đăng ký.');}
+      catch{q('#online-link').select();notice('Link đã được chọn để anh sao chép.');}
+    });
+    q('#toggle-shared')?.addEventListener('click',async()=>{
+      if(!event.open&&event.deadline.toMillis()<=Date.now()){notice('Sự kiện đã hết hạn. Cập nhật hạn đăng ký trước khi mở lại.',true);return;}
+      try{await service.events.doc(id).update({open:!event.open});route();notice(event.open?'Đã đóng đăng ký.':'Đã mở đăng ký.');}
+      catch(error){notice(error.message,true);}
+    });
+    qa('[data-shared-cancel]').forEach(button=>button.addEventListener('click',async()=>{
+      if(!await confirmAction('Hủy lượt đăng ký?','Lượt này sẽ được bỏ khỏi danh sách chung.','Hủy lượt đăng ký'))return;
+      const ref=service.signups.doc(id), memberId=button.dataset.sharedCancel;
+      try{
+        await service.db.runTransaction(async transaction=>{
+          const doc=await transaction.get(ref);
+          if(!doc.exists||!Object.hasOwn(doc.data().entries,memberId))return;
+          transaction.update(ref,new firebase.firestore.FieldPath('entries',memberId),service.value.delete());
+          transaction.update(service.events.doc(id),{count:service.value.increment(-1)});
+        });
+        route();notice('Đã hủy lượt đăng ký.');
+      }catch(error){notice(error.message,true);}
+    }));
+  }
+
+  function renderOrganizer(id) {
+    if(id&&!eventIdValid(id)){view.innerHTML=heading('Không tìm thấy sự kiện')+link('Sự kiện','#events','alt');return;}
+    void runShared(async service=>{
+      const user=await organizerUser(service);
+      if(!user)return ()=>renderOrganizerLogin(service);
+      if(!id){
+        const results=await service.events.orderBy('startsAt','desc').limit(60).get({source:'server'});
+        return ()=>organizerIndex(service,results.docs.filter(row=>eventIdValid(row.id)).map(onlineEvent));
+      }
+      const [event,signups,roster]=await Promise.all([service.events.doc(id).get({source:'server'}),
+        service.signups.doc(id).get({source:'server'}),service.members.get({source:'server'})]);
+      const names=Object.fromEntries(roster.docs.map(doc=>[doc.id,doc.data().name]));
+      return ()=>organizerDetail(service,id,event.exists?onlineEvent(event):null,signups.data()?.entries||{},names);
+    });
+  }
+
   function eventList() {
     const items = [...state.events].sort((a,b) => Date.parse(b.startsAt)-Date.parse(a.startsAt));
     view.innerHTML = heading('Sự kiện', 'Lên lịch và quản lý danh sách thành viên tham gia.', link('Tạo sự kiện', '#event/new')) +
-      '<div class="hint">Sự kiện và lượt đăng ký được lưu trong trình duyệt này.</div><div class="actions">' +
+      card('Thành viên tự đăng ký', actions(link('Đăng ký sự kiện',sharedRoute)+link('Quản lý sự kiện chung',organizerHref(),'alt')),
+        'Mở sự kiện đã công bố để đăng ký từ điện thoại của mình.')+
+      '<div class="hint actions">Sự kiện trên thiết bị được giữ riêng cho đến khi ban tổ chức công bố.</div><div class="actions">' +
       card('Danh sách sự kiện', items.length ? '<div class="list">' + items.map(event =>
         '<a class="list-item" href="' + eventHref(event.id) + '"><div><strong>' + escape(event.name) +
         '</strong><br><small>' + escape(date(event.startsAt,true)) + ' · ' +
@@ -1103,6 +1375,8 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     const choices = event.open || Date.now()<Date.parse(event.deadline || event.startsAt)
       ? btn(event.open?'Đóng đăng ký':'Mở đăng ký','type="button" id="event-toggle"','alt') : '';
     view.innerHTML = heading(event.name,'',back) + '<div class="stack">' +
+      card('Sự kiện dùng chung',actions(link('Công bố và lấy link',organizerHref(event.id))),
+        'Link chung cho phép thành viên tự nhập ID game để đăng ký từ thiết bị khác.') +
       card('', '<div class="row split">'+eventBadge(event)+'<strong class="points">'+event.registrations.length +
         (event.capacity===null?' đăng ký':'/'+event.capacity+' chỗ')+'</strong></div>' +
         '<p class="muted actions">Bắt đầu · '+escape(date(event.startsAt,true))+'</p><p class="muted">Hạn đăng ký · '+
@@ -1626,7 +1900,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
 
   function route() {
     const route = location.hash.slice(1) || 'home';
-    const page = route.startsWith('member/') ? 'members' : route.startsWith('event/') ? 'events' : route;
+    const page = route.startsWith('member/') ? 'members' : (route.startsWith('event/') || route.startsWith('join') || route.startsWith('organizer')) ? 'events' : route;
     for (const item of qa('[data-view]')) {
       if (item.dataset.view === page) item.setAttribute('aria-current', 'page');
       else item.removeAttribute('aria-current');
@@ -1634,6 +1908,9 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     if (!route.startsWith('member/')) { draft = null; clearScan(); }
     if (route.startsWith('member/')) profile(route.slice('member/'.length));
     else if (route.startsWith('event/')) eventDetail(route.slice('event/'.length));
+    else if (route === 'join') renderSharedList();
+    else if (route.startsWith('join/')) renderJoin(route.slice(5));
+    else if (route === 'organizer' || route.startsWith('organizer/')) renderOrganizer(route === 'organizer' ? '' : route.slice(10));
     else if (page === 'events') eventList();
     else if (page === 'members') members();
     else if (page === 'rank') rankings();
