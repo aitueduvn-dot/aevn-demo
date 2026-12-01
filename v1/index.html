@@ -221,6 +221,38 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     return validate(state);
   }
 
+  function mergePublicFirebase(state, records, at = stamp()) {
+    const next = clone(state);
+    const byId = new Map(next.members.map(member => [member.id, member]));
+    const seen = new Set();
+    let additions = 0, scoreUpdates = 0;
+    for (const record of records) {
+      const { id, oldScore } = record;
+      if (!validId(id) || seen.has(id)) continue;
+      seen.add(id);
+      const hasScore = finite(oldScore, 0, Number.MAX_SAFE_INTEGER);
+      const previous = byId.get(id);
+      if (previous) {
+        if (previous.legacy && hasScore && previous.legacy.oldScore !== oldScore) {
+          previous.legacy.oldScore = oldScore;
+          scoreUpdates++;
+        }
+        continue;
+      }
+      const rawName = typeof record.name === 'string' ? record.name.trim().slice(0,100) : '';
+      const privateContact = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i.test(rawName) ||
+        /(?:\+?84|0)(?:[ .()-]?\d){9,10}(?!\d)/.test(rawName);
+      const member = { ...emptyMember(), id,
+        name: rawName && !privateContact ? rawName : 'Thành viên ' + id,
+        legacy: { aggregates: {}, oldScore: hasScore ? oldScore : null, source: 'public' } };
+      next.members.push(member);
+      byId.set(id, member);
+      additions++;
+    }
+    next.firebase = { syncedAt:at, count:seen.size };
+    return { next:validate(next), additions, scoreUpdates };
+  }
+
   function examples() {
     const state = baseState();
     const first = { ...emptyMember(), name: 'Chiến hữu mẫu 01', id: '90000101', level: 226, classId: 'Kiếm', updatedAt: stamp() };
@@ -313,7 +345,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
   }
 
   globalThis.AEVN = { groups, groupKeys, labels, militaryKeys, classes, normalize, treasureId, stamp, clone,
-    integer, finite, validId, baseState, emptyMember, score, coverage, validate, migrateFirebase, examples, patchFromImage, parseText };
+    integer, finite, validId, baseState, emptyMember, score, coverage, validate, migrateFirebase, mergePublicFirebase, examples, patchFromImage, parseText };
 })();
 </script>
 <script id="aevn-vision">
@@ -722,11 +754,12 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
   const dateAtNoon = value => value + 'T12:00:00+07:00';
   let state = D.baseState();
   let draft = null, originalId = null, scanFiles = [], scanPreviews = [], pending = null;
-  let storageAvailable = true, startupMessage = '';
+  let storageAvailable = true, startupMessage = '', firstVisit = false;
 
   try {
     const saved = localStorage.getItem(storageKey);
     if (saved) state = D.validate(JSON.parse(saved));
+    else firstVisit = true;
   } catch (error) {
     startupMessage = 'Không đọc được bản lưu trên thiết bị. Anh có thể nhập bản sao lưu JSON trong Cài đặt.';
     if (error.name === 'SecurityError') storageAvailable = false;
@@ -786,6 +819,84 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     escape([...member.name.trim()][0]?.toUpperCase() || '•') + '</span><span><strong>' + escape(member.name) +
     '</strong><small>' + escape(subtitle) + '</small></span></div>';
 
+  const firebaseUrl = 'https://data-aevn-default-rtdb.firebaseio.com';
+  let fetchingFirebase = false;
+
+  async function readFirebase(path) {
+    const abort = new AbortController();
+    const timeout = setTimeout(() => abort.abort(), 12000);
+    try {
+      const response = await fetch(firebaseUrl + path, { cache:'no-store', signal:abort.signal });
+      if (!response.ok) throw new Error('Không đọc được danh sách công khai từ Firebase.');
+      return await response.json();
+    } finally { clearTimeout(timeout); }
+  }
+
+  async function getFirebaseRoster() {
+    const index = await readFirebase('/players.json?shallow=true');
+    const ids = index && typeof index === 'object' ? Object.keys(index).filter(D.validId) : [];
+    if (!ids.length) throw new Error('Firebase chưa có hồ sơ thành viên hợp lệ.');
+    const rows = [];
+    for (let offset = 0; offset < ids.length; offset += 8) {
+      const records = await Promise.all(ids.slice(offset, offset + 8).map(async id => {
+        const root = '/players/' + encodeURIComponent(id);
+        const [name, points] = await Promise.all([
+          readFirebase(root + '/game_name.json'), readFirebase(root + '/total_score.json')
+        ]);
+        const oldScore = typeof points === 'number' || typeof points === 'string' && points.trim() ?
+          Number(String(points).replace(',','.')) : null;
+        return name === null && points === null ? null : { id, name, oldScore };
+      }));
+      rows.push(...records.filter(Boolean));
+    }
+    if (!rows.length) throw new Error('Firebase chưa có dữ liệu thành viên để nhập.');
+    return rows;
+  }
+
+  async function syncFirebase(automatic = false) {
+    if (fetchingFirebase) return;
+    fetchingFirebase = true;
+    const initial = state;
+    const button = q('#sync-firebase');
+    if (button) button.disabled = true;
+    notice('Đang lấy danh sách từ Firebase…');
+    try {
+      const rows = await getFirebaseRoster();
+      if (automatic && (state !== initial || state.members.length || draft)) {
+        notice();
+        return;
+      }
+      const { next, additions, scoreUpdates } = D.mergePublicFirebase(state, rows);
+      save(next);
+      if (['', '#home', '#members', '#rank', '#settings'].includes(location.hash)) route();
+      afterSave('Đã đọc ' + next.firebase.count + ' hồ sơ Firebase. Thêm ' + additions +
+        ' hồ sơ, làm mới ' + scoreUpdates + ' điểm cũ. Giữ nguyên dữ liệu V1 đã nhập.');
+    } catch (error) {
+      if (!automatic || state === initial && !draft) {
+        notice(error.name === 'AbortError' ? 'Firebase phản hồi chậm. Bấm Nạp từ Firebase để thử lại.' :
+          'Chưa nạp được dữ liệu Firebase. ' + error.message, true);
+      }
+    } finally {
+      fetchingFirebase = false;
+      const current = q('#sync-firebase');
+      if (current) current.disabled = false;
+    }
+  }
+
+  function attachFirebase() {
+    const button = q('#sync-firebase');
+    if (button) {
+      button.disabled = fetchingFirebase;
+      button.addEventListener('click', () => syncFirebase());
+    }
+  }
+
+  function firebaseControls() {
+    return btn('Nạp từ Firebase', 'type="button" id="sync-firebase"', 'alt') +
+      (state.firebase ? '<p class="muted actions">Lần nạp gần nhất · ' + escape(date(state.firebase.syncedAt, true)) +
+      ' · ' + amount(state.firebase.count) + ' hồ sơ Firebase</p>' : '');
+  }
+
   function table(head, rows, fallback = 'Chưa có dữ liệu.') {
     return '<div class="scroll" tabindex="0"><table><thead><tr>' + head.map(name =>
       '<th scope="col">' + escape(name) + '</th>').join('') + '</tr></thead><tbody>' +
@@ -808,10 +919,10 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       '<section class="metrics" aria-label="Số liệu quân đoàn">' + tile('Tổng thành viên', amount(roster.length), true) +
       tile('Đã cập nhật trong kỳ', amount(roster.length - stale.length)) + tile('Tổng điểm', amount(sum)) +
       tile('Điểm trung bình', amount(roster.length ? sum / roster.length : 0)) + '</section>' +
-      (state.migration ? '<div class="hint">Đã chuyển ' + amount(roster.filter(row => row.member.legacy).length) +
-        ' hồ sơ Firebase. Hồ sơ thiếu chi tiết hiển thị điểm tạm tính theo dữ liệu đã nhập.</div>' : '') +
-      (!roster.length ? card('Bắt đầu', actions(link('Nhập hồ sơ Firebase hoặc mở dữ liệu mẫu', '#settings', 'alt')),
-        'Mở Cài đặt để nhập tệp JSON được chuyển từ Firebase hoặc chạy hai hồ sơ kiểm tra.') : '') +
+      (state.migration || state.firebase ? '<div class="hint">Có ' + amount(roster.filter(row => row.member.legacy).length) +
+        ' hồ sơ từ Firebase. Điểm V1 được tính từ lỗ bảo vật và chỉ số quân bị đã nhập. Điểm cũ nằm trong hồ sơ để đối chiếu.</div>' : '') +
+      (!roster.length ? card('Bắt đầu', actions(firebaseControls() + link('Nhập JSON hoặc dùng hồ sơ mẫu', '#settings', 'alt')),
+        'Firebase công khai cung cấp tên trong game, ID và điểm cũ.') : '') +
       '<div class="columns">' +
       card('Top 5 chiến lực', roster.length ? '<div class="list">' + roster.slice(0, 5).map((row, i) =>
         '<a class="list-item" href="' + memberHref(row.member.id) + '">' +
@@ -942,6 +1053,9 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
 
   function legacyMarkup(member) {
     if (!member.legacy) return '';
+    if (member.legacy.source === 'public') return '<div class="hint warn"><strong>Danh sách Firebase</strong>' +
+      '<p>Đã nạp tên trong game và ID. Nhập chỉ số quân bị và lỗ bảo vật để tính điểm V1.</p>' +
+      (Number.isFinite(member.legacy.oldScore) ? '<p>Điểm Firebase theo công thức cũ · ' + amount(member.legacy.oldScore) + '</p>' : '') + '</div>';
     const groupList = D.groupKeys.filter(key => Number.isFinite(member.legacy.aggregates?.[key])).map(key =>
       '<li>' + escape(D.groups[key].label) + ' · ' + amount(member.legacy.aggregates[key]) + ' lỗ</li>').join('');
     return '<div class="hint warn"><strong>Dữ liệu chuyển từ Firebase</strong><p>Firebase lưu tổng lỗ theo nhóm. Nhập thêm ảnh hoặc từng bảo vật để hoàn thiện điểm V1.</p>' +
@@ -1206,6 +1320,8 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
 
   function settings() {
     view.innerHTML = heading('Cài đặt', 'Quản lý công thức, danh mục và sao lưu JSON.') + '<div class="stack">' +
+      card('Danh sách Firebase', firebaseControls(),
+        'Nhập tên trong game, ID game và điểm cũ trực tiếp. Các mục đã sửa trên thiết bị được giữ lại. Dùng Nhập JSON để nạp bản chuyển đổi có chỉ số quân bị.') +
       card('Sao lưu dữ liệu', '<div class="row">' + btn('Xuất JSON', 'type="button" id="export"') +
         btn('Nạp hai hồ sơ mẫu', 'type="button" id="demo"', 'alt') + '</div>' +
         '<form id="import" class="actions"><label class="field">Tệp sao lưu AEVN V1 hoặc bản xuất thành viên Firebase' +
@@ -1327,6 +1443,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     else if (page === 'rank') rankings();
     else if (page === 'settings') settings();
     else home();
+    attachFirebase();
   }
 
   function go(hash) {
@@ -1340,6 +1457,9 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
   q('#storage-state').textContent = storageAvailable ? 'Lưu trên thiết bị' : 'Chỉ giữ trong phiên';
   route();
   if (startupMessage) notice(startupMessage, true);
+  else if (firstVisit && /^https?:$/.test(location.protocol) && ['', '#home'].includes(location.hash)) {
+    void syncFirebase(true);
+  }
 })();
 </script>
 </body>
