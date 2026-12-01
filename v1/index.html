@@ -1,0 +1,1346 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#100d1a">
+<title>AEVN – Quản lý Quân đoàn</title>
+<style>
+:root{color-scheme:dark;--bg:#100d1a;--panel:#1a1527;--soft:#231c33;--line:#382d49;--text:#fff7eb;--muted:#c0b2cd;--gold:#ecc476;--bronze:#a9754e;--green:#50d695;--green-bg:#16342d;--danger:#f59397;--radius:17px;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+*{box-sizing:border-box} [hidden]{display:none!important} body{margin:0;background:radial-gradient(ellipse at 50% -20%,#322144 0,transparent 52%),var(--bg);color:var(--text);line-height:1.5;font-size:15px;min-width:0} button,input,select,textarea{font:inherit} button,a,input,select{touch-action:manipulation} a{color:inherit;text-decoration:none} button{cursor:pointer} :focus-visible{outline:2px solid var(--gold);outline-offset:4px} h1,h2,h3,p{margin:0} h1,h2,h3{line-height:1.17} h1{font-size:clamp(1.9rem,5.6vw,3.75rem);letter-spacing:-.045em} h2{font-size:clamp(1.26rem,4vw,1.75rem);letter-spacing:-.025em} h3{font-size:1rem} p+ p{margin-top:.5rem} small,.muted{color:var(--muted)}
+.shell{max-width:1180px;margin:auto;padding:0 clamp(14px,4vw,38px) calc(92px + env(safe-area-inset-bottom))}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:75px;border-bottom:1px solid var(--line);margin-bottom:18px}
+.brand{display:flex;gap:10px;align-items:center;font-weight:850;letter-spacing:.055em;color:var(--gold);font-size:1.05rem}.brand-shield{display:grid;place-items:center;width:39px;height:39px;flex:none;border-radius:12px;border:1px solid #765339;background:linear-gradient(145deg,#412840,#24172d);color:var(--gold);font-size:1.15rem}
+.brand small{display:block;font-size:.64rem;font-weight:600;letter-spacing:.035em}.storage{color:var(--muted);font-size:.72rem;white-space:nowrap}
+.lead{display:flex;justify-content:space-between;align-items:end;gap:15px;flex-wrap:wrap;margin:0 0 19px}.lead p,.card-head p{color:var(--muted);margin-top:5px}.stack{display:grid;gap:15px}.card{min-width:0;background:linear-gradient(165deg,#211a30 0,#191425 95%);border:1px solid var(--line);border-radius:var(--radius);padding:clamp(14px,3.1vw,25px)}.card-head{margin-bottom:14px}.hero{position:relative;overflow:hidden;isolation:isolate;min-height:215px;display:grid;justify-items:start;align-content:center;gap:12px;background:radial-gradient(ellipse at 92% 12%,#623d47 0, transparent 46%),linear-gradient(135deg,#312344,#1e1a30 75%);border-color:#60464e;padding:clamp(19px,5vw,45px)}
+.hero::before,.hero::after{content:"";position:absolute;z-index:-1;pointer-events:none;right:-18px;top:50%;width:clamp(145px,38vw,350px);aspect-ratio:1;transform:translateY(-50%) rotate(31deg);border:1px solid #eec27939;border-radius:35% 0 35% 0}
+.hero::after{right:8px;width:clamp(120px,32vw,295px);border-color:#eec27923;transform:translateY(-50%) rotate(31deg)} .hero h1{max-width:15ch;text-wrap:balance}.hero p{max-width:40ch;color:#e1ccd8}.hero .title-accent{color:var(--gold)}
+.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.metric{border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:13px;min-width:0}.metric span{display:block;font-size:.81rem;color:var(--muted)}.metric strong{display:block;overflow-wrap:anywhere;font-weight:800;line-height:1.2;font-size:clamp(1.35rem,5vw,2.24rem);margin-top:4px;font-variant-numeric:tabular-nums}.metric.accent{background:#30233a;border-color:#755247;color:var(--gold)} .columns{display:grid;gap:15px}.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.row.end{align-items:end}.row.split{justify-content:space-between}.actions{margin-top:14px}.grow{flex:1 1 190px;min-width:0}
+.btn{min-height:44px;border:1px solid #b48856;background:linear-gradient(165deg,#f1cd88,#c79558);border-radius:10px;padding:9px 15px;color:#241621;font-weight:790;display:inline-flex;align-items:center;justify-content:center;text-align:center;gap:7px}
+.btn:hover{filter:brightness(1.09)} .btn:disabled{opacity:.48;cursor:progress}.btn.alt{background:var(--soft);color:var(--text);border-color:#514161}.btn.bad{background:#42212e;color:#ffb4b8;border-color:#783d4f}.btn.small{font-size:.82rem;min-height:40px;padding:7px 10px}
+.fields{display:grid;gap:11px;grid-template-columns:repeat(auto-fit,minmax(min(165px,100%),1fr))}.field{display:grid;align-content:start;gap:5px;font-size:.82rem;font-weight:680;color:#e3d6ee;min-width:0}
+input:not([type=checkbox]), select,textarea{width:100%;min-width:0;min-height:44px;border:1px solid #514161;background:#171221;color:var(--text);padding:9px 11px;border-radius:9px;font-size:16px}input[readonly]{color:var(--muted)} input[type=file]{padding:10px;font-size:.9rem}input[type=file]::file-selector-button{font:inherit;background:var(--soft);color:var(--text);border:1px solid var(--line);border-radius:6px;margin-right:8px;padding:6px} input[type=checkbox]{width:20px;height:20px;accent-color:#53d69d;flex:none}
+.empty{padding:15px 0;color:var(--muted)} .badge{padding:4px 8px;display:inline-block;border-radius:20px;font-size:.72rem;border:1px solid #624d61;background:#3a263b;color:#f1c98c;white-space:nowrap}.badge.ready{border-color:#386a58;background:#1c382f;color:#98efbe}.badge.late{border-color:#704552;color:#ffc0a9}
+.list{display:grid;gap:0}.list-item{padding:11px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;align-items:center;min-width:0}.list-item:last-child{border-bottom:0}.person{display:flex;gap:10px;align-items:center;min-width:0}.avatar{width:37px;height:37px;flex:none;display:grid;place-items:center;border:1px solid #60506b;border-radius:11px;background:#382842;color:var(--gold);font-weight:790}.person strong,.person small{display:block;overflow-wrap:anywhere}.points{color:var(--gold);font-size:1.03rem;white-space:nowrap;font-variant-numeric:tabular-nums}.points-big{font-size:clamp(2.3rem,10vw,4rem);line-height:1;color:var(--gold);font-variant-numeric:tabular-nums;font-weight:850;letter-spacing:-.06em}.group{border:1px solid var(--line);border-radius:12px;overflow:hidden}.group>summary{cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 13px;font-weight:720;background:#261d34;list-style:none}.group>summary::before{content:"＋";color:var(--gold)}.group[open]>summary::before{content:"−"}.group>summary .title{margin-right:auto}.group-body{padding:0 12px 12px}.treasure-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}.treasure-row:last-of-type{border-bottom:0}.treasure-caption{flex:1 1 142px}.treasure-caption strong,.treasure-caption small{display:block}.sockets{display:flex;gap:2px;flex-wrap:wrap}.socket{width:35px;height:40px;display:grid;place-items:center;border:0;background:transparent;padding:0;color:#a9979d}.socket::before{content:"";width:20px;height:20px;border-radius:50%;border:1px solid #80624d;background:#332420;box-shadow:inset 0 1px 6px #130d10}.socket.on::before{border-color:#89e8a9;background:radial-gradient(circle at 35% 27%,#a0f0b8,#30bf72 37%,#194b3d 74%);box-shadow:0 0 8px #3dbf704a}.socket:hover::before{border-color:var(--gold)}.socket[aria-pressed=true]{color:var(--green)}
+.scroll{overflow:auto}table{border-collapse:collapse;width:100%;font-size:.88rem}th,td{padding:10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}th{background:#282034;color:#e2d4ed;white-space:nowrap}td:first-child{white-space:nowrap}td a{color:var(--gold)}tr:last-child td{border-bottom:0}
+.notice{padding:11px 13px;margin-bottom:12px;border:1px solid #3d6a54;background:#19382f;color:#c7f6da;border-radius:11px;white-space:pre-line}.notice.error,.hint.warn{background:#402632;color:#ffccbd;border-color:#73404e}.hint{padding:11px 13px;border:1px solid #544263;border-radius:10px;background:#251e33;color:var(--muted);font-size:.88rem}.hint p+p{margin-top:5px}.scan-preview{display:flex;gap:8px;overflow:auto;margin-top:10px}.scan-preview img{width:105px;height:76px;object-fit:contain;background:#1b1524;border:1px solid var(--line);border-radius:8px}.review-row{display:grid;grid-template-columns:auto minmax(105px,1fr) minmax(90px,.65fr);gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.review-row input,.review-row select{min-height:42px}.change.up{color:var(--green)}.change.down{color:var(--danger)}
+.bottom{position:fixed;z-index:10;bottom:0;left:0;right:0;background:#15101fee;border-top:1px solid #4a3b55;backdrop-filter:blur(18px);padding:5px 9px calc(5px + env(safe-area-inset-bottom))}.bottom-inner{max-width:580px;margin:auto;display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.nav-item{display:grid;justify-items:center;align-content:center;gap:3px;min-height:54px;border-radius:10px;color:#d0bdda;font-weight:700;font-size:clamp(.64rem,2.7vw,.78rem);white-space:nowrap}.nav-item .icon{font-size:1.05rem;line-height:1.1}.nav-item[aria-current=page]{background:#38283d;color:#f4cf8c}.nav-item:hover{background:#2d2339}
+dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radius:16px;padding:20px;max-width:min(92vw,480px);box-shadow:0 16px 70px #08050c}dialog::backdrop{background:#0a0715b9}dialog p{margin-top:10px;color:var(--muted)}
+@media(min-width:700px){.metrics{grid-template-columns:repeat(4,minmax(0,1fr))}.columns{grid-template-columns:repeat(2,minmax(0,1fr))}.hero h1{max-width:20ch}.metric{padding:17px}.treasure-row{flex-wrap:nowrap}} @media(max-width:350px){.btn{padding-inline:10px}.socket{width:31px}.storage{display:none}} @media(prefers-reduced-motion:no-preference){html:focus-within{scroll-behavior:smooth}}
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="top">
+    <a href="#home" class="brand"><span class="brand-shield" aria-hidden="true">⚔</span><span>AEVN<small>Đại Chiến Tam Quốc</small></span></a>
+    <span class="storage" id="storage-state">Lưu trên thiết bị</span>
+  </header>
+  <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+  <main id="view" tabindex="-1"></main>
+</div>
+<nav class="bottom" aria-label="Điều hướng">
+  <div class="bottom-inner">
+    <a class="nav-item" href="#home" data-view="home"><span class="icon" aria-hidden="true">◈</span>Tổng quan</a>
+    <a class="nav-item" href="#members" data-view="members"><span class="icon" aria-hidden="true">♟</span>Thành viên</a>
+    <a class="nav-item" href="#rank" data-view="rank"><span class="icon" aria-hidden="true">♜</span>Xếp hạng</a>
+    <a class="nav-item" href="#settings" data-view="settings"><span class="icon" aria-hidden="true">⚙</span>Cài đặt</a>
+  </div>
+</nav>
+<dialog id="confirm-dialog"><form method="dialog">
+  <h2 id="confirm-title"></h2><p id="confirm-text"></p>
+  <div class="row actions"><button class="btn alt" value="cancel">Hủy</button><button id="confirm-ok" class="btn bad" value="yes"></button></div>
+</form></dialog>
+<noscript>Vui lòng bật JavaScript để sử dụng chương trình.</noscript>
+<script id="aevn-domain">
+(() => {
+  'use strict';
+  const groups = {
+    rareTimed: { label: 'Quý hiếm có thời hạn', max: 5, points: 10 },
+    rare: { label: 'Quý hiếm không thời hạn', max: 5, points: 5 },
+    specialTimed: { label: 'Đặc biệt có thời hạn', max: 3, points: 3 },
+    special: { label: 'Đặc biệt không thời hạn', max: 3, points: 1 }
+  };
+  const groupKeys = Object.keys(groups);
+  const sides = { thuc: 'Thục', ngo: 'Ngô', nguy: 'Ngụy', quan: 'Quần hùng' };
+  const classes = ['Kiếm', 'Cung', 'Khiên', 'Sách'];
+  const labels = { hp: 'Lượng máu tướng tăng', atk: 'Tấn công tướng tăng' };
+  for (const [side, label] of Object.entries(sides)) {
+    labels['kang_' + side] = 'Kháng ' + label;
+    labels['diet_' + side] = 'Diệt ' + label;
+  }
+  const militaryKeys = ['hp', 'atk', ...Object.keys(sides).map(k => 'kang_' + k), ...Object.keys(sides).map(k => 'diet_' + k)];
+  const lists = [
+    ['Thủ Tuế Niên Thú', 'Sách lưu niệm', 'Chiêu Tài Thiên Lộc', 'Càn Khôn Linh', 'Mã Đạp Phi Yến', 'Tứ Thần Vân Khí Đồ'],
+    ['Hiên Viên Kiếm', 'Cửu Đỉnh', 'Tuỳ Hầu Châu', 'Hoà Thị Bích', 'Thập nhị đồng nhân', 'Sơn Hà Xã Tắc Đồ', 'Việt Vương Bát Kiếm', 'Xe hướng dẫn', 'Quắc Quý Tử Bạch Bàn', 'Thác Kim Bàn Long Kiếm', 'Mặt thần thân chim', 'Long Ngọc', 'Hoàng Ngọc Hồ Lô', 'Vũ Văn Đồng Phượng Đăng'],
+    ['Đèn Lồng Nguyên Tiêu', 'Tích Tà Tiễn Pháo', 'Thước Sắt Khảm Vàng', 'Ngọc Nhẫn Giáo'],
+    ['Nỏ đồng', 'Xe bốn bánh Võ Hầu', 'Ngũ Cầm Hí Phổ', 'Binh pháp 24 cuốn', 'Thái Công Lục Thao', 'Triệu Trâu điền', 'Thanh Đồng Băng Giám', 'Bát Diện Hán Kiếm', 'Du Châu Toán Bàn', 'Hoàn thủ đao', 'Huệ Văn Quan', 'Đồng Hổ Phù', 'Xe phát đá', 'Tân Đình Hậu', 'Trời xanh đã tận', 'Khua chiêng gỗ trống', 'Thuyền bè Đông Ngô', 'Lạc Dương Chung Đỉnh', 'Thiên tướng quân ấn', 'Trang Tử Thuyết Kiếm', 'Đồng Qua Đông Ngô', 'Ngọc Châu Long']
+  ];
+  const normalize = value => String(value ?? '').normalize('NFD').replace(/\p{M}/gu, '').replace(/[đĐ]/g, 'd').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const treasureId = name => normalize(name).replace(/ /g, '-');
+  const stamp = () => new Date().toISOString();
+  const clone = value => JSON.parse(JSON.stringify(value));
+  const integer = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
+  const finite = (n, min, max) => typeof n === 'number' && Number.isFinite(n) && n >= min && n <= max;
+  const validStamp = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}(?:T.*)?$/.test(value) && Number.isFinite(Date.parse(value));
+  const validId = value => typeof value === 'string' && /^\d{1,24}$/.test(value);
+  const required = (condition, message) => { if (!condition) throw new Error(message); };
+  const round = value => Math.round(value * 100) / 100;
+
+  function baseState() {
+    return {
+      schema: 1,
+      rules: { groups: clone(groups), military: Object.fromEntries(militaryKeys.map(key =>
+        [key, { divisor: key === 'hp' || key === 'atk' ? 1000 : 10, points: 1 }])), staleDays: 7 },
+      catalog: lists.flatMap((names, index) => names.map(name => ({ id: treasureId(name), name, group: groupKeys[index] }))),
+      members: []
+    };
+  }
+
+  function emptyMember() {
+    return { id: '', name: '', level: null, classId: null, updatedAt: null, holes: {}, military: {}, history: [], legacy: null };
+  }
+
+  function score(member, state) {
+    const breakdown = Object.fromEntries(groupKeys.map(key => [key, 0]));
+    for (const item of state.catalog) {
+      const rule = state.rules.groups[item.group];
+      const holes = Math.max(0, Math.min(member.holes[item.id] ?? 0, rule.max));
+      breakdown[item.group] += holes * rule.points;
+    }
+    const military = Object.fromEntries(militaryKeys.map(key => {
+      const rule = state.rules.military[key];
+      const value = member.military[key] ?? 0;
+      const units = Math.floor(value / rule.divisor);
+      return [key, round(units * rule.points)];
+    }));
+    const rare = round(breakdown.rare + breakdown.rareTimed);
+    const special = round(breakdown.special + breakdown.specialTimed);
+    const army = round(Object.values(military).reduce((sum, value) => sum + value, 0));
+    return { ...breakdown, military, rare, special, army, total: round(rare + special + army) };
+  }
+
+  function coverage(member, state) {
+    const missingTreasures = state.catalog.filter(item => !Object.hasOwn(member.holes, item.id)).length;
+    const missingMilitary = militaryKeys.filter(key => !Object.hasOwn(member.military, key)).length;
+    return { missingTreasures, missingMilitary, complete: !missingTreasures && !missingMilitary };
+  }
+
+  function validate(state) {
+    required(state?.schema === 1 && Array.isArray(state.members) && Array.isArray(state.catalog), 'Tệp không đúng cấu trúc sao lưu AEVN V1.');
+    required(integer(state.rules?.staleDays, 1, 365), 'Số ngày nhắc cập nhật phải từ 1 đến 365.');
+    for (const key of groupKeys) {
+      const rule = state.rules?.groups?.[key];
+      required(rule && integer(rule.max, 1, 20) && finite(rule.points, 0, 10000), 'Quy tắc bảo vật không hợp lệ.');
+    }
+    for (const key of militaryKeys) {
+      const rule = state.rules?.military?.[key];
+      required(rule && finite(rule.divisor, 0.01, 1000000000) && finite(rule.points, 0, 10000), 'Quy tắc quân bị không hợp lệ.');
+    }
+    const ids = new Set(), names = new Set(), members = new Set();
+    for (const item of state.catalog) {
+      const name = normalize(item?.name);
+      required(typeof item?.id === 'string' && /^[a-z0-9-]{1,120}$/.test(item.id) && typeof item.name === 'string'
+        && item.name.trim().length <= 100 && name && groupKeys.includes(item.group)
+        && !ids.has(item.id) && !names.has(name), 'Danh mục bảo vật có tên, mã hoặc nhóm không hợp lệ.');
+      ids.add(item.id);
+      names.add(name);
+    }
+    for (const member of state.members) {
+      required(validId(member?.id) && !members.has(member.id) && typeof member.name === 'string'
+        && member.name.trim().length > 0 && member.name.length <= 100, 'Hồ sơ có tên hoặc ID game không hợp lệ, hoặc trùng ID.');
+      members.add(member.id);
+      required(member.level === null || integer(member.level, 1, 999), 'Level phải từ 1 đến 999.');
+      required(member.classId === null || classes.includes(member.classId), 'Hệ chính không hợp lệ.');
+      required(member.updatedAt === null || validStamp(member.updatedAt), 'Ngày cập nhật không hợp lệ.');
+      required(member.holes && typeof member.holes === 'object' && !Array.isArray(member.holes)
+        && member.military && typeof member.military === 'object' && !Array.isArray(member.military), 'Thiếu dữ liệu chỉ số.');
+      for (const [key, n] of Object.entries(member.holes)) {
+        const item = state.catalog.find(item => item.id === key);
+        required(item && integer(n, 0, 20), 'Số lỗ không hợp lệ hoặc bảo vật không tồn tại.');
+      }
+      for (const [key, n] of Object.entries(member.military)) {
+        required(militaryKeys.includes(key) && finite(n, 0, 1000000000) &&
+          (!['hp', 'atk'].includes(key) || Number.isInteger(n)), 'Chỉ số quân bị không hợp lệ.');
+      }
+      required(Array.isArray(member.history) && member.history.every(row =>
+        validStamp(row?.at) && finite(row.total, 0, Number.MAX_SAFE_INTEGER)), 'Lịch sử điểm không hợp lệ.');
+    }
+    return state;
+  }
+
+  function migrateFirebase(raw, at = stamp()) {
+    const state = baseState();
+    const records = raw?.players && typeof raw.players === 'object' ? raw.players : raw;
+    required(records && typeof records === 'object', 'Không tìm thấy mục players trong bản xuất Firebase.');
+    const legacyGroups = { rareTimed: 'gold_limited', rare: 'gold_regular', specialTimed: 'purple_limited', special: 'purple_regular' };
+    const legacyStats = { hp: 'army_blood', atk: 'army_attack' };
+    const factions = { thuc: 'shu', ngo: 'wu', nguy: 'wei', quan: 'qun' };
+    for (const [side, suffix] of Object.entries(factions)) {
+      legacyStats['kang_' + side] = 'resist_' + suffix;
+      legacyStats['diet_' + side] = 'destroy_' + suffix;
+    }
+    const parse = value => {
+      if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return null;
+      const n = Number(String(value).trim().replace(',', '.'));
+      return finite(n, 0, 1000000000) ? n : null;
+    };
+    const metadata = { importedAt: at, source: 'Firebase /players', skipped: 0, knownMilitary: 0, legacyGroups: 0 };
+    const seen = new Set();
+    for (const [key, row] of Object.entries(records)) {
+      if (!row || typeof row !== 'object') continue;
+      const id = validId(key) ? key : String(row.game_id ?? '');
+      if (!validId(id) || seen.has(id)) { metadata.skipped++; continue; }
+      seen.add(id);
+      const member = emptyMember();
+      member.id = id;
+      member.name = String(row.game_name ?? '').trim().slice(0, 100) || 'Thành viên ' + id;
+      const lv = parse(row.level);
+      member.level = integer(lv, 1, 999) ? lv : null;
+      member.classId = classes.includes(row.classId) ? row.classId : null;
+      member.updatedAt = validStamp(row.submitted_at) ? row.submitted_at : null;
+      const aggregates = {};
+      for (const [group, field] of Object.entries(legacyGroups)) {
+        const quantity = parse(row[field]);
+        if (integer(quantity, 0, 1000000000)) { aggregates[group] = quantity; metadata.legacyGroups++; }
+      }
+      for (const [stat, field] of Object.entries(legacyStats)) {
+        const quantity = parse(row[field]);
+        if (quantity !== null && (!['hp', 'atk'].includes(stat) || Number.isInteger(quantity))) {
+          member.military[stat] = quantity;
+          metadata.knownMilitary++;
+        }
+      }
+      member.legacy = { aggregates, oldScore: parse(row.total_score), archived: row.archived === true };
+      if (member.updatedAt && Object.keys(member.military).length) {
+        member.history.push({ at: member.updatedAt, total: score(member, state).total, reason: 'Di trú · chỉ số đã có' });
+      }
+      state.members.push(member);
+    }
+    required(state.members.length > 0, 'Không có thành viên Firebase hợp lệ để chuyển.');
+    state.migration = metadata;
+    return validate(state);
+  }
+
+  function examples() {
+    const state = baseState();
+    const first = { ...emptyMember(), name: 'Chiến hữu mẫu 01', id: '90000101', level: 226, classId: 'Kiếm', updatedAt: stamp() };
+    const second = { ...emptyMember(), name: 'Chiến hữu mẫu 02', id: '90000102', level: 226, classId: 'Kiếm', updatedAt: stamp() };
+    const four = { 'Hiên Viên Kiếm': 5, 'Cửu Đỉnh': 3, 'Việt Vương Bát Kiếm': 5, 'Thác Kim Bàn Long Kiếm': 2 };
+    for (const member of [first, second]) {
+      for (const item of state.catalog) member.holes[item.id] = 0;
+      for (const key of militaryKeys) member.military[key] = 0;
+      for (const [name, count] of Object.entries(four)) member.holes[treasureId(name)] = count;
+    }
+    first.holes[treasureId('Sách lưu niệm')] = 2;
+    first.holes[treasureId('Càn Khôn Linh')] = 2;
+    const excluded = new Set(['Binh pháp 24 cuốn', 'Thái Công Lục Thao', 'Xe phát đá', 'Thuyền bè Đông Ngô']);
+    for (const item of state.catalog) if (item.group === 'specialTimed' || item.group === 'special' && !excluded.has(item.name)) first.holes[item.id] = 3;
+    Object.assign(first.military, { hp: 11102, atk: 1336, kang_thuc: 41, kang_ngo: 33.9, kang_nguy: 40, kang_quan: 38.3,
+      diet_thuc: 44.2, diet_ngo: 51.4, diet_nguy: 35.6, diet_quan: 40.4 });
+    for (const member of [first, second]) member.history.push({ at: member.updatedAt, total: score(member, state).total, reason: 'Dữ liệu mẫu' });
+    state.members.push(first, second);
+    return state;
+  }
+
+  function patchFromImage(result, state, member) {
+    if (!result || typeof result !== 'object') return [];
+    const changes = [];
+    const bind = (kind, key, label, value, min, max, whole = false) => {
+      if ((whole ? integer : finite)(value, min, max)) changes.push({ kind, key, label, value, old: member[kind][key] ?? null });
+    };
+    bind('military', 'hp', labels.hp, result.hp, 0, 1000000000, true);
+    bind('military', 'atk', labels.atk, result.atk, 0, 1000000000, true);
+    for (const side of Object.keys(sides)) {
+      for (const type of ['kang', 'diet']) {
+        const key = type + '_' + side;
+        bind('military', key, labels[key], result[type]?.[side], 0, 1000000000);
+      }
+    }
+    for (const item of state.catalog) {
+      for (const [rawName, value] of Object.entries(result.holes || {})) {
+        if (normalize(rawName) === normalize(item.name)) {
+          bind('holes', item.id, item.name, value, 0, state.rules.groups[item.group].max, true);
+          break;
+        }
+      }
+    }
+    if (result.profile && typeof result.profile === 'object') {
+      const profile = result.profile;
+      if (typeof profile.name === 'string' && profile.name.trim() && profile.name.trim().length <= 100) {
+        changes.push({ kind: 'profile', key: 'name', label: 'Tên nhân vật', value: profile.name.trim(), old: member.name || null });
+      }
+      if (validId(profile.id)) changes.push({ kind: 'profile', key: 'id', label: 'ID game', value: profile.id, old: member.id || null });
+      if (integer(profile.level, 1, 999)) changes.push({ kind: 'profile', key: 'level', label: 'Level', value: profile.level, old: member.level });
+      if (classes.includes(profile.classId)) changes.push({ kind: 'profile', key: 'classId', label: 'Hệ chính', value: profile.classId, old: member.classId });
+    }
+    return changes;
+  }
+
+  function parseText(raw) {
+    const text = raw.normalize('NFD').replace(/\p{M}/gu, '').replace(/[đĐ]/g, 'd').toLowerCase();
+    const starts = [...text.matchAll(/(?:^|\n)\s*([a-z][a-z ]{1,34})\s*:/g)];
+    const result = {};
+    for (const [index, match] of starts.entries()) {
+      const name = match[1].trim().replace(/^(?:l|i)et /,'diet ');
+      const end = starts[index + 1]?.index ?? text.length;
+      const chunk = text.slice(match.index + match[0].length, end);
+      if (/^(?:luong mau|tan cong)$/.test(name)) {
+        const found = chunk.match(/(?:^|\s)(\d(?:[ \t]*\d)*)(?=\s*$)/);
+        if (found) result[name === 'luong mau' ? 'hp' : 'atk'] = Number(found[1].replace(/\s/g, ''));
+        continue;
+      }
+      const stat = name.match(/^(khang|diet) (thuc|ngo|nguy|quan(?: hung)?)$/);
+      if (!stat) continue;
+      const n = chunk.match(/(\d[\d \t\n.,]*)\s*%/);
+      if (!n) continue;
+      const value = Number(n[1].replace(/\s/g, '').replace(',', '.'));
+      if (Number.isFinite(value)) {
+        const type = stat[1] === 'khang' ? 'kang' : 'diet';
+        (result[type] ??= {})[stat[2].split(' ')[0]] = value;
+      }
+    }
+    const profile = {};
+    const id = text.match(/(?:^|\n)\s*(?:id(?: game| nhan vat)?|uid)\s*[:#]?\s*(\d{3,24})(?!\d)/);
+    if (id) profile.id = id[1];
+    const lv = text.match(/(?:\b(?:lv\.?|level|cap do))\s*:?\s*(\d{1,3})(?!\d)/);
+    if (lv && integer(Number(lv[1]), 1, 999)) profile.level = Number(lv[1]);
+    const name = raw.match(/(?:^|\n)\s*(?:Tên nhân vật|Nhân vật)\s*:\s*([^\r\n]{1,100})/i);
+    if (name) profile.name = name[1].trim();
+    const cls = text.match(/(?:^|\n)\s*(?:he chinh|he)\s*:\s*(kiem|cung|khien|sach)\b/);
+    if (cls) profile.classId = classes.find(x => normalize(x) === cls[1]);
+    if (Object.keys(profile).length) result.profile = profile;
+    return result;
+  }
+
+  globalThis.AEVN = { groups, groupKeys, labels, militaryKeys, classes, normalize, treasureId, stamp, clone,
+    integer, finite, validId, baseState, emptyMember, score, coverage, validate, migrateFirebase, examples, patchFromImage, parseText };
+})();
+</script>
+<script id="aevn-vision">
+(() => {
+  'use strict';
+  const D = AEVN;
+  const width = 1280, height = 590;
+  let tesseractScript;
+  let workerPromise;
+  let activeStatus;
+  const cardOrder = {
+    G: [
+      ['Hiên Viên Kiếm','Cửu Đỉnh','Tuỳ Hầu Châu','Hoà Thị Bích','Thập nhị đồng nhân'],
+      ['Thủ Tuế Niên Thú','Sơn Hà Xã Tắc Đồ','Việt Vương Bát Kiếm','Sách lưu niệm','Xe hướng dẫn'],
+      ['Quắc Quý Tử Bạch Bàn','Thác Kim Bàn Long Kiếm','Chiêu Tài Thiên Lộc','Mặt thần thân chim','Long Ngọc'],
+      ['Càn Khôn Linh','Hoàng Ngọc Hồ Lô','Mã Đạp Phi Yến','Vũ Văn Đồng Phượng Đăng','Tứ Thần Vân Khí Đồ']
+    ],
+    P: [
+      ['Nỏ đồng','Xe bốn bánh Võ Hầu','Ngũ Cầm Hí Phổ','Binh pháp 24 cuốn','Thái Công Lục Thao'],
+      ['Triệu Trâu điền','Thanh Đồng Băng Giám','Bát Diện Hán Kiếm','Du Châu Toán Bàn','Hoàn thủ đao'],
+      ['Huệ Văn Quan','Đồng Hổ Phù','Xe phát đá','Tân Đình Hậu','Trời xanh đã tận'],
+      ['Khua chiêng gỗ trống','Thuyền bè Đông Ngô','Đèn Lồng Nguyên Tiêu','Lạc Dương Chung Đỉnh','Thiên tướng quân ấn'],
+      ['Trang Tử Thuyết Kiếm','Đồng Qua Đông Ngô','Ngọc Châu Long','Tích Tà Tiễn Pháo','Thước Sắt Khảm Vàng'],
+      ['Ngọc Nhẫn Giáo']
+    ]
+  };
+  const fingerprints = {"G":[["Hiên Viên Kiếm","ff55f008c03e00f3038f4c3f31fe8772"],["Cửu Đỉnh","ff55e3f47a83573d04e9177dc0e88a03"],["Tuỳ Hầu Châu","fe05e22002aa05fa69e23c2315ff0cfa"],["Hoà Thị Bích","ff01f0b843ce0f7e3a8237c2329717cf"],["Thập nhị đồng nhân","f2a5ccb837fe8cf3b776a6a2f2678233"],["Thủ Tuế Niên Thú","f385cc217d783c182e1e31de0c83323f"],["Sơn Hà Xã Tắc Đồ","fe01c399028e44f233f797a0ddf308cc"],["Việt Vương Bát Kiếm","ff01a0cc73b118dccde425f339c20c8e"],["Sách lưu niệm","ff50f00ac05f023c77b035c3e21f331f"],["Xe hướng dẫn","fdd5f0a11fe89776bd86e8378ca3a0e2"],["Quắc Quý Tử Bạch Bàn","ff55f880817ff88cff352ca8e0fc3ea2"],["Thác Kim Bàn Long Kiếm","ff54f9c3ec0fa03c80fc8ee033808e22"],["Chiêu Tài Thiên Lộc","ff55f02d857c3028d7c7e076a220333f"],["Mặt thần thân chim","ff45ef3078c31e0fc8df5ede27a3220e"],["Long Ngọc","ff25f0e8c3280c5e670f32df17cf17fe"],["Càn Khôn Linh","fb75ceb173841fa08de8887fa22003ce"],["Hoàng Ngọc Hồ Lô","ff21f03cc1a70ce32a3b33fa1fce0c3e"],["Mã Đạp Phi Yến","fe35d3e1cca20a8f07f63a835e8f832e"],["Vũ Văn Đồng Phượng Đăng","f675d7a1d5a80df22a0a117d083803a2"],["Tứ Thần Vân Khí Đồ","ee7537a0b0078178d53dd4bdc3e8f33c"]],"P":[["Nỏ đồng","f775fd91a8d95fcce870378da1fca222"],["Xe bốn bánh Võ Hầu","fe3585f1ec70f20827dca5c0a88da8f1"],["Ngũ Cầm Hí Phổ","e22505e15de81d681d7b85dea1a3a98e"],["Binh pháp 24 cuốn","ea754a801f2a0c2e3d777487717e2037"],["Thái Công Lục Thao","f275c721457c262231df23dd1e069c20"],["Triệu Trâu điền","fe25d7a0c57f28fb3d1fe9e088788a02"],["Thanh Đồng Băng Giám","fce5c22101de5ddf0a8c07731f758a00"],["Bát Diện Hán Kiếm","ff54ffd3eccdaa381cd00f00f28888a2"],["Du Châu Toán Bàn","ff55f0e8ca23830b283837fcf03083e2"],["Hoàn thủ đao","ff55eed576d4a68071c0aa31aa8ca822"],["Huệ Văn Quan","da37da77de2483b487f4a964ac30a8a2"],["Đồng Hổ Phù","ea7577d5cea1823a0f131dccacc8aa22"],["Xe phát đá","ff3571c5ec64a331a38688f0de870670"],["Tân Đình Hậu","ff75ffc8ec4faa08a89c83c05e802822"],["Trời xanh đã tận","f755ea9562801078c723a87fa88caa02"],["Khua chiêng gỗ trống","e0d577c1e20ca19e808887fc21f0aa32"],["Thuyền bè Đông Ngô","fe45f22080a687b777fc7ab0ea801ff2"],["Đèn Lồng Nguyên Tiêu","fe15f1c1ce28326c1736a1e30f5cac06"],["Lạc Dương Chung Đỉnh","df558881d77d1d3c1dfc993888282828"],["Thiên tướng quân ấn","fe5de28557e01c7cc317cff338c0aa00"],["Trang Tử Thuyết Kiếm","f765bc21e1fcde3e733e50d705f01fa2"],["Đồng Qua Đông Ngô","f775fd75e80387dc724caa0caaa0a882"],["Ngọc Châu Long","f635f291c28881781e788e1c873c817e"],["Tích Tà Tiễn Pháo","f735f4f1e6cca33f873ca8e08f7ca744"],["Thước Sắt Khảm Vàng","f775ff81ec18a88ca0f0a2c0b75cac44"],["Ngọc Nhẫn Giáo","f770ff03ec0fa0ffa1fc8b300c5c3646"]]};
+  const sockets = {
+    G: [[88,16],[157,67],[132,144],[47,144],[19,67]],
+    P: [[88,16],[157,103],[19,103]]
+  };
+  const cols = Array.from({ length: 5 }, (_, i) => 150 + 200 * i);
+  const sidePixels = cols.flatMap(x => [x+7,x+169]);
+  const makeCanvas = (w,h) => Object.assign(document.createElement('canvas'), { width:w, height:h });
+  const colorKind = (r,g,b) => b>g+22 && r>g+7 && r>b-85 && b>95 ? 'P' : r>g+8 && g>b+18 && r>120 ? 'G' : '';
+  const pixel = (data,w,x,y) => data.subarray(4*(y*w+x),4*(y*w+x)+3);
+
+  async function imageFromFile(file) {
+    if (typeof createImageBitmap === 'function') {
+      try { return await createImageBitmap(file); } catch {}
+    }
+    const url = URL.createObjectURL(file);
+    try {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      return image;
+    } catch {
+      throw new Error('Không mở được ảnh ' + file.name + '. Hãy thử ảnh JPG hoặc PNG.');
+    } finally { URL.revokeObjectURL(url); }
+  }
+
+  function resized(image, maxWidth = 1600) {
+    const scale = Math.min(1, maxWidth / Math.max(image.width,image.height));
+    const canvas = makeCanvas(Math.max(1,Math.round(image.width*scale)),Math.max(1,Math.round(image.height*scale)));
+    canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
+    return canvas;
+  }
+
+  async function worker() {
+    if (!globalThis.Tesseract) {
+      tesseractScript ||= new Promise((resolve,reject) => {
+        const element = document.createElement('script');
+        const timeout = setTimeout(() => { element.remove(); reject(new Error('Hết thời gian tải OCR.')); }, 20000);
+        element.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js';
+        element.onload = () => { clearTimeout(timeout); resolve(); };
+        element.onerror = () => { clearTimeout(timeout); reject(new Error('Không tải được OCR. Hãy kiểm tra kết nối mạng.')); };
+        document.head.append(element);
+      }).catch(error => { tesseractScript = null; throw error; });
+      await tesseractScript;
+    }
+    workerPromise ||= Tesseract.createWorker(['vie','eng'], 1, {
+      logger: event => {
+        if (event.status && event.status !== 'recognizing text') activeStatus?.('OCR · ' + Math.round((event.progress || 0) * 100) + '%');
+      }
+    }).catch(e => { workerPromise = null; throw e; });
+    return workerPromise;
+  }
+
+  const nibbleBits=[0,1,1,2,1,2,2,3,1,2,2,3,2,3,3,4];
+
+  function iconHash(data,x,y) {
+    const grid=[];
+    for(let row=0;row<9;row++){
+      const values=[];
+      for(let col=0;col<9;col++){
+        let total=0;
+        for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+          const [r,g,b]=pixel(data,width,x+44+11*col+dx,y+32+12*row+dy);
+          total+=r*.299+g*.587+b*.114;
+        }
+        values.push(Math.round(total/25));
+      }
+      grid.push(values);
+    }
+    const bits=[];
+    for(let r=0;r<8;r++)for(let c=0;c<8;c++)bits.push(Number(grid[r][c]>=grid[r][c+1]),Number(grid[r][c]>=grid[r+1][c]));
+    return bits.join('').match(/.{4}/g).map(n=>parseInt(n,2).toString(16)).join('');
+  }
+
+  function matchIcon(data,x,y,kind) {
+    const best=new Map();
+    for(let offset=-5;offset<=5;offset++){
+      const candidate=iconHash(data,x,y+offset);
+      for(const [name,signature] of fingerprints[kind]){
+        let gap=0;
+        for(let i=0;i<signature.length;i++)gap+=nibbleBits[parseInt(candidate[i],16)^parseInt(signature[i],16)];
+        if(!best.has(name)||gap<best.get(name).gap)best.set(name,{name,gap,y:y+offset});
+      }
+    }
+    const candidates=[...best.values()].sort((a,b)=>a.gap-b.gap);
+    return candidates[0]?.gap<=28 && candidates[1].gap-candidates[0].gap>=9 ? candidates[0] : null;
+  }
+
+  function findRows(data) {
+    const runs = [];
+    let run = null;
+    for (let y=136; y<=568; y++) {
+      const count = { P:0, G:0 };
+      for (const x of sidePixels) {
+        const kind = colorKind(...pixel(data,width,x,y));
+        if (kind) count[kind]++;
+      }
+      const kind = count.P >= 4 ? 'P' : count.G >= 5 ? 'G' : '';
+      if (!kind) continue;
+      if (!run || run.kind !== kind || y-run.end > 10) {
+        run = { kind, top:y, end:y };
+        runs.push(run);
+      } else run.end = y;
+    }
+    return runs.filter(row => row.top>=146 && row.top<=405 && row.end-row.top>=142 && row.end-row.top<=190);
+  }
+
+  function greenRatio(data,x,y) {
+    let green = 0, count = 0;
+    for (let dy=-6;dy<=6;dy++) for (let dx=-6;dx<=6;dx++) {
+      if (dx*dx+dy*dy>37) continue;
+      const [r,g,b] = pixel(data,width,x+dx,y+dy);
+      green += Number(g>r+15 && g>b+13 && g>65);
+      count++;
+    }
+    return green/count;
+  }
+
+  function cardsFrom(image) {
+    const ratio = image.width/image.height;
+    if (ratio < 1.85 || ratio > 2.50) return null;
+    const sheet = makeCanvas(width,height);
+    const ctx = sheet.getContext('2d',{willReadFrequently:true});
+    ctx.drawImage(image,0,0,width,height);
+    const { data } = ctx.getImageData(0,0,width,height);
+    const rows = findRows(data);
+    if (!rows.length) return { sheet, cards:[] };
+    const cards = [];
+    rows.forEach((row,rowIndex) => cols.forEach((x,column) => {
+      let good = 0;
+      for (const dx of [7,166]) for (const dy of [23,50,105,125]) {
+        if (colorKind(...pixel(data,width,x+dx,row.top+dy))===row.kind) good++;
+      }
+      if (good < 4 || row.top+173>572) return;
+      const anchor=matchIcon(data,x,row.top,row.kind);
+      const y=anchor?.y??row.top;
+      const observed=sockets[row.kind].map(([dx,dy])=>greenRatio(data,x+dx,y+dy));
+      if(!anchor&&observed.some(ratio=>ratio>=0.07&&ratio<0.22))return;
+      cards.push({x,y,column,rowIndex,kind:row.kind,name:anchor?.name??null,count:observed.filter(ratio=>ratio>=0.22).length});
+    }));
+    return { sheet, cards };
+  }
+
+  function ocrFilter(canvas, active) {
+    const ctx=canvas.getContext('2d',{willReadFrequently:true});
+    const image=ctx.getImageData(0,0,canvas.width,canvas.height);
+    for(let i=0;i<image.data.length;i+=4){
+      const black=active(image.data[i],image.data[i+1],image.data[i+2]);
+      image.data[i]=image.data[i+1]=image.data[i+2]=black?0:255;
+      image.data[i+3]=255;
+    }
+    ctx.putImageData(image,0,0);
+    return canvas;
+  }
+
+  const lightType = (r,g,b) => r>162 && g>155 && b>147 && Math.max(r,g,b)-Math.min(r,g,b)<71;
+  const linesFrom = data => (data.blocks || []).flatMap(block => block.paragraphs || []).flatMap(p => p.lines || []);
+
+  function distance(left,right) {
+    let prev = Array.from({length:right.length+1},(_,i)=>i);
+    for(let i=0;i<left.length;i++){
+      const row=[i+1];
+      for(let j=0;j<right.length;j++) row.push(Math.min(row[j]+1,prev[j+1]+1,prev[j]+Number(left[i]!==right[j])));
+      prev=row;
+    }
+    return prev[right.length];
+  }
+
+  function findMatch(text, catalog) {
+    const normalized = D.normalize(text);
+    if (normalized.length<4) return null;
+    const candidates = catalog.map(item=>({name:item.name,distance:distance(normalized,D.normalize(item.name))}))
+      .sort((a,b)=>a.distance-b.distance);
+    const best=candidates[0];
+    if(!best || (best.distance>0 && (best.distance>Math.floor(normalized.length*0.17) ||
+        (candidates[1]?.distance??99)-best.distance<2))) return null;
+    return best.name;
+  }
+
+  async function treasureScan(sheet,cards,catalog,ocr) {
+    const catalogNames=new Set(catalog.map(item=>item.name));
+    for(const tile of cards) if(tile.name&&!catalogNames.has(tile.name)) tile.name=null;
+    if(cards.every(tile=>tile.name)) return {holes:Object.fromEntries(cards.map(tile=>[tile.name,tile.count]))};
+    const atlas=makeCanvas(660,cards.length*90);
+    const context=atlas.getContext('2d',{willReadFrequently:true});
+    for(const [index,card] of cards.entries()) {
+      context.drawImage(sheet, card.x-10,card.y+147,196,29,0,index*90+2,660,80);
+    }
+    ocrFilter(atlas, lightType);
+    await ocr.setParameters({ tessedit_pageseg_mode:'6' });
+    const { data } = await ocr.recognize(atlas,{}, {text:true,blocks:true});
+    const buckets=cards.map(()=>[]);
+    for(const line of linesFrom(data)){
+      const at=Math.floor((line.bbox.y0+line.bbox.y1)/180);
+      if(buckets[at] && line.confidence>=36) buckets[at].push(line.text);
+    }
+    cards.forEach((card,index)=>{
+      card.name??=findMatch(buckets[index].join(' '),catalog.filter(item=>card.kind==='G'?item.group.startsWith('rare'):item.group.startsWith('special')));
+    });
+    const knownNames = new Set(catalog.map(item=>item.name));
+    for (const rowIndex of new Set(cards.map(card=>card.rowIndex))) {
+      const tiles = cards.filter(card=>card.rowIndex===rowIndex);
+      const pattern=cardOrder[tiles[0].kind].find(names=>{
+        const labels=tiles.filter(tile=>tile.name);
+        return labels.length>=2 && labels.every(tile=>D.normalize(names[tile.column])===D.normalize(tile.name));
+      });
+      if(pattern) for(const tile of tiles) if(!tile.name&&knownNames.has(pattern[tile.column])) tile.name=pattern[tile.column];
+    }
+    const holes={};
+    const unread=new Set();
+    for(const card of cards){
+      if(!card.name)continue;
+      if(Object.hasOwn(holes,card.name)&&holes[card.name]!==card.count)unread.add(card.name);
+      holes[card.name]=card.count;
+    }
+    for(const name of unread)delete holes[name];
+    return {holes};
+  }
+
+  const greenText=(r,g,b)=>g>r+12&&g>b+26&&g>134;
+
+  function greenBands(sheet){
+    const data=sheet.getContext('2d',{willReadFrequently:true}).getImageData(0,0,width,height).data;
+    const bands=[];
+    let band=null;
+    for(let y=115;y<=496;y++){
+      let count=0,first=854,last=419;
+      for(let x=419;x<=854;x++){
+        if(!greenText(...pixel(data,width,x,y)))continue;
+        count++;first=Math.min(first,x);last=Math.max(last,x);
+      }
+      if(count<2)continue;
+      if(!band||y-band.end>5){band={start:y,end:y,left:first,right:last};bands.push(band);}
+      else {band.end=y;band.left=Math.min(band.left,first);band.right=Math.max(band.right,last);}
+    }
+    return bands.filter(b=>b.end-b.start>=7);
+  }
+
+  async function readWrapped(sheet,bands,ocr){
+    const size=bands.reduce((sum,b)=>sum+b.right-b.left+3,12);
+    const scratch=makeCanvas(size,36), ctx=scratch.getContext('2d');
+    ctx.fillStyle='#9b9374';ctx.fillRect(0,0,size,36);
+    let x=5;
+    for(const band of bands){
+      const fromY=Math.round((band.start+band.end-23)/2);
+      const w=band.right-band.left+3;
+      ctx.drawImage(sheet,band.left-1,fromY,w,23,x,7,w,23);
+      x+=w;
+    }
+    const canvas=makeCanvas(size*4,144);
+    canvas.getContext('2d').drawImage(scratch,0,0,canvas.width,canvas.height);
+    await ocr.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:'0123456789.,%'});
+    try {
+      const {data}=await ocr.recognize(canvas);
+      return data.text.trim().replace(/\s/g,'').replace(',','.');
+    } finally {await ocr.setParameters({tessedit_char_whitelist:''});}
+  }
+
+  async function readText(image,panel,ocr) {
+    const full=resized(image);
+    if(panel){
+      const target=makeCanvas(1100,930), context=target.getContext('2d');
+      context.drawImage(panel,416,115,445,381,0,0,target.width,target.height);
+      await ocr.setParameters({tessedit_pageseg_mode:'6'});
+      const raw=await ocr.recognize(target,{}, {text:true,blocks:true});
+      const result=D.parseText(raw.data.text);
+      const labels=linesFrom(raw.data).filter(line=>/:/.test(line.text));
+      const bands=greenBands(panel);
+      for(const [index,line] of labels.entries()){
+        const name=D.normalize(line.text.split(':')[0]).replace(/^(?:l|i)et /,'diet ');
+        const stat=name.match(/^(khang|diet) (thuc|ngo|nguy|quan(?: hung)?)$/);
+        if(!stat)continue;
+        const y=115+line.bbox.y0*381/930-3;
+        const next=labels[index+1];
+        const end=next ? 115+next.bbox.y0*381/930-3 : 496;
+        const parts=bands.filter(b=>b.start>=y&&b.start<end);
+        if(parts.length!==2) continue;
+        const type=stat[1]==='khang'?'kang':'diet', side=stat[2].split(' ')[0];
+        const number=await readWrapped(panel,parts,ocr);
+        if(/^\d{1,3}(?:\.\d{1,2})?%$/.test(number)&&(Number(number.slice(0,-1))<=1000)) {
+          (result[type]??={})[side]=Number(number.slice(0,-1));
+        } else if(type in result) delete result[type][side];
+      }
+      if(Object.keys(result).length)return result;
+    }
+    await ocr.setParameters({tessedit_pageseg_mode:'11'});
+    return D.parseText((await ocr.recognize(full)).data.text);
+  }
+
+
+  function collect(target,conflicts,result) {
+    const namespaces=['kang','diet','holes','profile'];
+    for(const [key,value] of Object.entries(result || {})){
+      if(namespaces.includes(key)&&value&&typeof value==='object') {
+        for(const [name,n] of Object.entries(value)) {
+          const entry=key+'\u0000'+(key==='holes'?D.normalize(name):name);
+          if(target.has(entry)&&target.get(entry).value!==n) conflicts.add(entry);
+          else target.set(entry,{key,name,value:n});
+        }
+      } else if(['hp','atk'].includes(key)) {
+        if(target.has(key)&&target.get(key).value!==value)conflicts.add(key);
+        else target.set(key,{key,value});
+      }
+    }
+  }
+
+  async function scanLocal(files,catalog,status) {
+    const candidates=new Map(), conflicts=new Set();
+    for(let i=0;i<files.length;i++) {
+      status('Đọc ảnh '+(i+1)+'/'+files.length+'…');
+      const image=await imageFromFile(files[i]);
+      try {
+        const layout=cardsFrom(image);
+        const ocr=await worker();
+        status('Phân tích ảnh '+(i+1)+'/'+files.length+'…');
+        const result=layout?.cards.length ? await treasureScan(layout.sheet,layout.cards,catalog,ocr) :
+          await readText(image,layout?.sheet,ocr);
+        collect(candidates,conflicts,result);
+      } finally { image.close?.(); }
+    }
+    const result={conflicts:conflicts.size};
+    for(const [entry,{key,name,value}] of candidates){
+      if(conflicts.has(entry))continue;
+      if(name===undefined)result[key]=value;
+      else (result[key]??=Object.create(null))[name]=value;
+    }
+    return result;
+  }
+
+  async function serverScan(files,catalog,status) {
+    if(location.protocol!=='http:'||!['127.0.0.1','localhost','[::1]'].includes(location.hostname))return null;
+    const route=new URL('api/vision',location.href);
+    route.hash='';
+    const config=await fetch(route,{signal:AbortSignal.timeout(1200)}).then(r=>r.ok?r.json():null).catch(()=>null);
+    if(!config?.configured)return null;
+    status('Đang phân tích ảnh qua máy chủ vision…');
+    const images=[];
+    for(const file of files){
+      const image=await imageFromFile(file);
+      try{images.push(resized(image).toDataURL('image/jpeg',0.82));}
+      finally{image.close?.();}
+    }
+    const response=await fetch(route,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({images,catalog:catalog.map(({name,group})=>({name,group}))}),signal:AbortSignal.timeout(100000)});
+    if(!response.ok)throw new Error('Máy chủ vision chưa đọc được ảnh. Kiểm tra cấu hình hoặc thử lại.');
+    return response.json();
+  }
+
+  let active = false;
+  async function scan(files,catalog,status) {
+    if(active)throw new Error('Đang đọc ảnh cho một hồ sơ. Hãy chờ xong trước khi đọc tiếp.');
+    active=true;
+    activeStatus=status;
+    try {
+      try {
+        const remote=await serverScan(files,catalog,status);
+        if(remote)return remote;
+      } catch {status('Vision chưa phản hồi. Đang chuyển sang OCR trong trình duyệt…');}
+      return await scanLocal(files,catalog,status);
+    } finally {activeStatus=null;active=false;}
+  }
+  globalThis.AEVNVision={scan};
+})();
+</script>
+<script id="aevn-ui">
+(() => {
+  'use strict';
+  const D = AEVN;
+  const storageKey = 'aevn-quan-doan-v1';
+  const q = (selector, parent = document) => parent.querySelector(selector);
+  const qa = (selector, parent = document) => [...parent.querySelectorAll(selector)];
+  const view = q('#view');
+  const fmt = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
+  const dt = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' });
+  const time = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' });
+  const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const amount = n => fmt.format(n);
+  const date = (value, full = false) => value && Number.isFinite(Date.parse(value)) ? (full ? time : dt).format(new Date(value)) : 'Chưa cập nhật';
+  const localDay = value => (value ? new Date(Date.parse(value) + 25200000) : new Date(Date.now() + 25200000)).toISOString().slice(0, 10);
+  const dateAtNoon = value => value + 'T12:00:00+07:00';
+  let state = D.baseState();
+  let draft = null, originalId = null, scanFiles = [], scanPreviews = [], pending = null;
+  let storageAvailable = true, startupMessage = '';
+
+  try {
+    const saved = localStorage.getItem(storageKey);
+    if (saved) state = D.validate(JSON.parse(saved));
+  } catch (error) {
+    startupMessage = 'Không đọc được bản lưu trên thiết bị. Anh có thể nhập bản sao lưu JSON trong Cài đặt.';
+    if (error.name === 'SecurityError') storageAvailable = false;
+  }
+
+  function save(next) {
+    D.validate(next);
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(next));
+      storageAvailable = true;
+    } catch {
+      storageAvailable = false;
+    }
+    state = next;
+    q('#storage-state').textContent = storageAvailable ? 'Lưu trên thiết bị' : 'Chỉ giữ trong phiên';
+  }
+
+  function notice(text = '', error = false) {
+    const node = q('#notice');
+    node.textContent = text;
+    node.hidden = !text;
+    node.classList.toggle('error', error);
+  }
+
+  function afterSave(text) {
+    notice(storageAvailable ? text : text + ' Trình duyệt đang chặn lưu cục bộ. Hãy xuất JSON trước khi đóng trang.', !storageAvailable);
+  }
+
+  const btn = (label, attrs = '', style = '') => '<button class="btn ' + style + '" ' + attrs + '>' + escape(label) + '</button>';
+  const link = (label, href, style = '') => '<a class="btn ' + style + '" href="' + escape(href) + '">' + escape(label) + '</a>';
+  const heading = (title, description = '', action = '') => '<div class="lead"><div><h1>' + escape(title) +
+    '</h1>' + (description ? '<p>' + escape(description) + '</p>' : '') + '</div>' + action + '</div>';
+  const card = (title, content, description = '') => '<section class="card">' + (title ? '<div class="card-head"><h2>' +
+    escape(title) + '</h2>' + (description ? '<p>' + escape(description) + '</p>' : '') + '</div>' : '') + content + '</section>';
+  const fields = content => '<div class="fields">' + content + '</div>';
+  const actions = content => '<div class="row actions">' + content + '</div>';
+  const badge = (value, style = '') => '<span class="badge ' + style + '">' + escape(value) + '</span>';
+  const tile = (name, value, accent = false) => '<div class="metric' + (accent ? ' accent' : '') + '"><span>' +
+    escape(name) + '</span><strong>' + escape(value) + '</strong></div>';
+  const input = (label, name, value = '', attrs = '', type = 'text') => '<label class="field">' + escape(label) +
+    '<input type="' + type + '" name="' + escape(name) + '" value="' + escape(value) + '" ' + attrs + '></label>';
+  const opt = (value, text, selected = false) => '<option value="' + escape(value) + '"' + (selected ? ' selected' : '') +
+    '>' + escape(text) + '</option>';
+  const select = (label, name, options, attrs = '') => '<label class="field">' + escape(label) + '<select name="' +
+    escape(name) + '" ' + attrs + '>' + options + '</select></label>';
+  const classOptions = (picked, first = 'Chưa xác định') => opt('', first, !picked) +
+    D.classes.map(value => opt(value, value, picked === value)).join('');
+  const empty = text => '<p class="empty">' + escape(text) + '</p>';
+  const memberHref = id => '#member/' + encodeURIComponent(id);
+  const entries = () => state.members.map(member => ({ member, result: D.score(member, state), availability: D.coverage(member, state) }));
+  const byHighest = (a, b) => b.result.total - a.result.total || a.member.name.localeCompare(b.member.name, 'vi');
+  const classText = member => member.classId || 'Chưa rõ hệ';
+  const age = member => member.updatedAt ? Math.max(0, Math.round((Date.parse(localDay()) - Date.parse(localDay(member.updatedAt))) / 86400000)) : Infinity;
+  const isLate = member => age(member) > state.rules.staleDays;
+  const status = member => isLate(member) ? badge(Number.isFinite(age(member)) ? age(member) + ' ngày trước' : 'Chưa cập nhật', 'late') : badge('Đã cập nhật', 'ready');
+  const person = (member, subtitle) => '<div class="person"><span class="avatar" aria-hidden="true">' +
+    escape([...member.name.trim()][0]?.toUpperCase() || '•') + '</span><span><strong>' + escape(member.name) +
+    '</strong><small>' + escape(subtitle) + '</small></span></div>';
+
+  function table(head, rows, fallback = 'Chưa có dữ liệu.') {
+    return '<div class="scroll" tabindex="0"><table><thead><tr>' + head.map(name =>
+      '<th scope="col">' + escape(name) + '</th>').join('') + '</tr></thead><tbody>' +
+      (rows.length ? rows.map(row => '<tr>' + row.map(value => '<td>' + value + '</td>').join('') + '</tr>').join('') :
+        '<tr><td colspan="' + head.length + '">' + escape(fallback) + '</td></tr>') + '</tbody></table></div>';
+  }
+
+  function home() {
+    const roster = entries().sort(byHighest);
+    const stale = roster.filter(row => isLate(row.member)).sort((a, b) => {
+      if (!a.member.updatedAt) return b.member.updatedAt ? -1 : 0;
+      if (!b.member.updatedAt) return 1;
+      return Date.parse(a.member.updatedAt) - Date.parse(b.member.updatedAt);
+    });
+    const sum = roster.reduce((total, row) => total + row.result.total, 0);
+    view.innerHTML = '<div class="stack"><section class="card hero">' +
+      '<h1>⚔️ AEVN – <span class="title-accent">QUẢN LÝ QUÂN ĐOÀN</span> ⚔️</h1>' +
+      '<p>Quản lý hồ sơ, cập nhật chiến lực và xếp hạng thành viên Đại Chiến Tam Quốc.</p>' +
+      '<div class="row">' + link('Thêm thành viên', '#member/new') + link('Xem xếp hạng', '#rank', 'alt') + '</div></section>' +
+      '<section class="metrics" aria-label="Số liệu quân đoàn">' + tile('Tổng thành viên', amount(roster.length), true) +
+      tile('Đã cập nhật trong kỳ', amount(roster.length - stale.length)) + tile('Tổng điểm', amount(sum)) +
+      tile('Điểm trung bình', amount(roster.length ? sum / roster.length : 0)) + '</section>' +
+      (state.migration ? '<div class="hint">Đã chuyển ' + amount(roster.filter(row => row.member.legacy).length) +
+        ' hồ sơ Firebase. Hồ sơ thiếu chi tiết hiển thị điểm tạm tính theo dữ liệu đã nhập.</div>' : '') +
+      (!roster.length ? card('Bắt đầu', actions(link('Nhập hồ sơ Firebase hoặc mở dữ liệu mẫu', '#settings', 'alt')),
+        'Mở Cài đặt để nhập tệp JSON được chuyển từ Firebase hoặc chạy hai hồ sơ kiểm tra.') : '') +
+      '<div class="columns">' +
+      card('Top 5 chiến lực', roster.length ? '<div class="list">' + roster.slice(0, 5).map((row, i) =>
+        '<a class="list-item" href="' + memberHref(row.member.id) + '">' +
+        person(row.member, 'Hạng ' + (i + 1) + ' · ' + classText(row.member)) +
+        '<strong class="points">' + amount(row.result.total) + '</strong></a>').join('') + '</div>' : empty('Chưa có bảng xếp hạng.')) +
+      card('Cần cập nhật', stale.length ? '<div class="list">' + stale.map(({member}) =>
+        '<a class="list-item" href="' + memberHref(member.id) + '">' + person(member, 'ID ' + member.id) + status(member) + '</a>').join('') +
+        '</div>' : empty('Không có hồ sơ quá hạn.'), 'Quá ' + state.rules.staleDays + ' ngày hoặc chưa có ngày cập nhật.') +
+      '</div></div>';
+  }
+
+  function members() {
+    view.innerHTML = heading('Thành viên', 'Tìm hồ sơ theo tên nhân vật hoặc ID game.', link('Thêm thành viên', '#member/new')) +
+      card('Danh sách thành viên', input('Tìm theo tên hoặc ID', 'find', '', 'placeholder="Nhập tên hoặc ID game"') +
+        '<div id="member-list" class="actions"></div>');
+    const search = q('input[name=find]', view);
+    const list = q('#member-list', view);
+    const render = () => {
+      const key = D.normalize(search.value);
+      const raw = search.value.trim().toLocaleLowerCase('vi');
+      const matched = entries().filter(({member}) => !raw || (key && (member.id.includes(key) ||
+        D.normalize(member.name).includes(key))) || member.name.toLocaleLowerCase('vi').includes(raw))
+        .sort((a, b) => a.member.name.localeCompare(b.member.name, 'vi'));
+      list.innerHTML = matched.length ? '<div class="list">' + matched.map(row =>
+        '<a class="list-item" href="' + memberHref(row.member.id) + '">' +
+        person(row.member, 'ID ' + row.member.id + ' · ' + classText(row.member)) +
+        '<div class="row"><strong class="points">' + amount(row.result.total) + '</strong>' +
+        (!row.availability.complete ? badge('Còn thiếu') : '') + '</div></a>').join('') + '</div>' : empty('Không tìm thấy thành viên.');
+    };
+    search.addEventListener('input', render);
+    render();
+  }
+
+  function rankings() {
+    view.innerHTML = heading('Xếp hạng', 'Điểm tính theo công thức hiện tại và dữ liệu đã xác nhận.') +
+      '<div class="stack">' + card('', fields(select('Hệ chính', 'filter', classOptions('', 'Tất cả các hệ') + opt('unknown', 'Chưa rõ hệ')) +
+        select('Sắp xếp theo', 'order', opt('total', 'Tổng điểm') + opt('rare', 'Quý hiếm') + opt('special', 'Đặc biệt') +
+          opt('army', 'Quân bị') + opt('date', 'Ngày cập nhật')))) +
+      card('Bảng xếp hạng', '<div id="ranking"></div>') + '</div>';
+    const filter = q('select[name=filter]', view), order = q('select[name=order]', view);
+    const render = () => {
+      const classId = filter.value, key = order.value;
+      const roster = entries().filter(({member}) => !classId || (classId === 'unknown' ? !member.classId : member.classId === classId))
+        .sort((a, b) => key === 'date'
+          ? (Date.parse(b.member.updatedAt || 0) || 0) - (Date.parse(a.member.updatedAt || 0) || 0) || byHighest(a, b)
+          : b.result[key] - a.result[key] || byHighest(a, b));
+      q('#ranking', view).innerHTML = table(['Hạng', 'Thành viên', 'Hệ', 'Quý hiếm', 'Đặc biệt', 'Quân bị', 'Tổng', 'Cập nhật'],
+        roster.map(({member, result, availability}, index) => [
+          index + 1, '<a href="' + memberHref(member.id) + '">' + escape(member.name) + '</a>' + (availability.complete ? '' : '<br>' + badge('Tạm tính')),
+          escape(classText(member)), amount(result.rare), amount(result.special), amount(result.army),
+          '<strong class="points">' + amount(result.total) + '</strong>', escape(date(member.updatedAt))
+        ]));
+    };
+    filter.addEventListener('change', render); order.addEventListener('change', render); render();
+  }
+
+  function confirmAction(title, text, yes) {
+    const dialog = q('#confirm-dialog');
+    q('#confirm-title').textContent = title;
+    q('#confirm-text').textContent = text;
+    q('#confirm-ok').textContent = yes;
+    dialog.returnValue = 'cancel';
+    dialog.showModal();
+    return new Promise(resolve => dialog.addEventListener('close', () => resolve(dialog.returnValue === 'yes'), { once: true }));
+  }
+
+  function clearScan() {
+    for (const url of scanPreviews) URL.revokeObjectURL(url);
+    scanFiles = []; scanPreviews = []; pending = null;
+  }
+
+  function groupMarkup(key) {
+    const rule = state.rules.groups[key];
+    const items = state.catalog.filter(item => item.group === key);
+    const entered = items.filter(item => Object.hasOwn(draft.holes, item.id)).length;
+    return '<details class="group" data-group="' + key + '"><summary><span class="title">' + escape(D.groups[key].label) +
+      '</span><span data-group-score="' + key + '" class="points"></span></summary><div class="group-body" data-group-body="' + key + '">' +
+      (items.length ? '<p class="muted actions">' + entered + '/' + items.length + ' đã nhập · ' + rule.max +
+        ' lỗ tối đa · ' + amount(rule.points) + ' điểm/lỗ</p>' + items.map(item => {
+          const value = draft.holes[item.id];
+          const shown = Math.min(value ?? 0, rule.max);
+          return '<div class="treasure-row" data-item="' + item.id + '"><div class="treasure-caption"><strong>' + escape(item.name) +
+            '</strong><small>' + (value === undefined ? 'Chưa nhập' : shown + '/' + rule.max + ' lỗ') +
+            '</small></div><div class="sockets" role="group" aria-label="' + escape(item.name) + '">' +
+            Array.from({ length: rule.max }, (_, index) => {
+              const n = index + 1;
+              return '<button type="button" class="socket' + (shown >= n ? ' on' : '') + '" aria-label="Lỗ ' + n +
+                '" aria-pressed="' + (shown >= n) + '" data-socket="' + n + '"></button>';
+            }).join('') + '</div>' + btn(value === undefined ? 'Ghi 0' : 'Bỏ giá trị',
+              'type="button" data-zero="' + (value === undefined ? 1 : 0) + '"', 'alt small') + '</div>';
+        }).join('') + (entered < items.length ? actions(btn('Ghi 0 cho các món còn trống',
+          'type="button" data-zero-group="' + key + '"', 'alt small')) : '') : empty('Chưa có bảo vật trong nhóm.')) + '</div></details>';
+  }
+
+  function profileHeader() {
+    const result = D.score(draft, state);
+    const availability = D.coverage(draft, state);
+    q('#profile-score').textContent = amount(result.total);
+    q('#profile-coverage').innerHTML = availability.complete ? badge('Đủ dữ liệu', 'ready') :
+      badge('Tạm tính · ' + availability.missingTreasures + ' bảo vật, ' + availability.missingMilitary + ' chỉ số còn thiếu');
+    for (const key of D.groupKeys) {
+      const cell = q('[data-group-score="' + key + '"]');
+      if (cell) cell.textContent = amount(result[key]) + ' đ';
+    }
+    q('#army-points').textContent = amount(result.army) + ' điểm';
+  }
+
+  function refreshGroup(key, focus) {
+    const old = q('[data-group="' + key + '"]');
+    const open = old.open;
+    old.outerHTML = groupMarkup(key);
+    const node = q('[data-group="' + key + '"]');
+    node.open = open;
+    if (focus) node.querySelector(focus)?.focus({ preventScroll: true });
+    profileHeader();
+  }
+
+  function historyMarkup(member) {
+    const history = (member.history || []).slice();
+    return table(['Ngày', 'Tổng', 'Thay đổi', 'Nguồn'], history.map((row, i) => {
+      const previous = history[i - 1];
+      const delta = previous ? Math.round((row.total - previous.total) * 100) / 100 : null;
+      return [escape(date(row.at, true)), amount(row.total),
+        delta === null ? '—' : '<span class="change ' + (delta > 0 ? 'up' : delta < 0 ? 'down' : '') + '">' +
+          (delta > 0 ? '+' : '') + amount(delta) + '</span>', escape(row.reason || 'Cập nhật')];
+    }).reverse(), 'Chưa có lần cập nhật.');
+  }
+
+  function legacyMarkup(member) {
+    if (!member.legacy) return '';
+    const groupList = D.groupKeys.filter(key => Number.isFinite(member.legacy.aggregates?.[key])).map(key =>
+      '<li>' + escape(D.groups[key].label) + ' · ' + amount(member.legacy.aggregates[key]) + ' lỗ</li>').join('');
+    return '<div class="hint warn"><strong>Dữ liệu chuyển từ Firebase</strong><p>Firebase lưu tổng lỗ theo nhóm. Nhập thêm ảnh hoặc từng bảo vật để hoàn thiện điểm V1.</p>' +
+      (groupList ? '<ul>' + groupList + '</ul>' : '') + (Number.isFinite(member.legacy.oldScore) ?
+        '<p>Điểm theo cách tính cũ · ' + amount(member.legacy.oldScore) + '</p>' : '') + '</div>';
+  }
+
+  function profileFields() {
+    return fields(input('Tên nhân vật', 'name', draft.name, 'required maxlength="100"') +
+      input('ID game', 'id', draft.id, 'required inputmode="numeric" pattern="[0-9]{1,24}" maxlength="24"') +
+      input('Level', 'level', draft.level, 'min="1" max="999" step="1"' + (draft.legacy ? '' : ' required'), 'number') +
+      select('Hệ chính', 'classId', classOptions(draft.classId), draft.legacy ? '' : 'required') +
+      input('Ngày cập nhật', 'updatedAt', localDay(draft.updatedAt), 'required max="' + localDay() + '"', 'date'));
+  }
+
+  function militaryMarkup() {
+    return fields(D.militaryKeys.map(key => input(D.labels[key], key, draft.military[key],
+      'min="0" max="1000000000" placeholder="Chưa nhập" step="' + (['hp','atk'].includes(key) ? '1' : 'any') + '"', 'number')).join(''));
+  }
+
+  function profile(id) {
+    const existing = id === 'new' ? null : state.members.find(member => member.id === id);
+    if (id !== 'new' && !existing) {
+      view.innerHTML = heading('Hồ sơ không tồn tại') + link('Về danh sách', '#members', 'alt');
+      return;
+    }
+    clearScan();
+    originalId = existing?.id ?? null;
+    draft = existing ? D.clone(existing) : D.emptyMember();
+    const headingName = existing ? existing.name : 'Thêm thành viên';
+    view.innerHTML = heading(headingName, existing ? 'ID ' + existing.id + ' · ' + classText(existing) : 'Nhập tay hoặc dùng ảnh chụp game.',
+      link('Thành viên', '#members', 'alt')) +
+      '<div class="stack"><section class="card row split"><div><p class="muted">Tổng điểm V1</p>' +
+      '<div id="profile-score" class="points-big" aria-live="polite"></div></div><div id="profile-coverage"></div></section>' +
+      legacyMarkup(draft) + card('Thông tin nhân vật', '<form id="profile-fields">' + profileFields() + '</form>') +
+      card('Nhập ảnh game', '<label class="field">Chọn ảnh hồ sơ, bảo vật hoặc quân bị' +
+        '<input id="scan-files" type="file" accept="image/*" multiple></label><div id="scan-previews" class="scan-preview"></div>' +
+        actions(btn('Đọc ảnh', 'type="button" id="scan" disabled') + '<span id="scan-status" class="muted" role="status"></span>') +
+        '<div id="scan-review" class="actions" hidden></div>',
+        'Kết quả được đưa vào phiếu đối chiếu trước khi chốt. Chọn ảnh rõ, đủ ô và dòng thông tin.') +
+      card('Bảo vật', '<div id="treasures" class="stack">' + D.groupKeys.map(groupMarkup).join('') + '</div>',
+        'Chạm các lỗ tròn để điều chỉnh. Vị trí đã kích hoạt sáng xanh lá.') +
+      card('Quân bị', '<p id="army-points" class="points"></p><form class="actions" id="military-fields">' + militaryMarkup() + '</form>') +
+      card('', '<div class="row split">' + btn('Chốt cập nhật', 'type="button" id="save-member"') +
+        (existing ? btn('Xóa thành viên', 'type="button" id="delete-member"', 'bad') : '') + '</div>') +
+      card('Lịch sử điểm', historyMarkup(draft)) + '</div>';
+    q('#military-fields').addEventListener('input', event => {
+      const field = event.target;
+      if (!D.militaryKeys.includes(field.name)) return;
+      if (field.value === '') delete draft.military[field.name];
+      else if (field.validity.valid) draft.military[field.name] = field.valueAsNumber;
+      profileHeader();
+    });
+    q('#treasures').addEventListener('click', event => {
+      const item = event.target.closest('[data-item]');
+      const zeroGroup = event.target.closest('[data-zero-group]');
+      if (zeroGroup) {
+        const key = zeroGroup.dataset.zeroGroup;
+        for (const item of state.catalog) if (item.group === key && !Object.hasOwn(draft.holes, item.id)) draft.holes[item.id] = 0;
+        refreshGroup(key, 'summary');
+        return;
+      }
+      if (!item || !event.target.matches('[data-socket], [data-zero]')) return;
+      const key = item.closest('[data-group]').dataset.group;
+      const id = item.dataset.item;
+      const socket = event.target.dataset.socket;
+      if (socket) {
+        const target = Number(socket);
+        const previous = Math.min(draft.holes[id] ?? 0, state.rules.groups[key].max);
+        draft.holes[id] = target <= previous ? target - 1 : target;
+      } else if (event.target.dataset.zero === '1') draft.holes[id] = 0;
+      else delete draft.holes[id];
+      refreshGroup(key, '[data-item="' + id + '"] ' + (socket ? '[data-socket="' + socket + '"]' : '[data-zero]'));
+    });
+    q('#save-member').addEventListener('click', () => commitProfile(false));
+    for (const form of [q('#profile-fields'), q('#military-fields')]) {
+      form.addEventListener('submit', event => { event.preventDefault(); commitProfile(false); });
+    }
+    q('#delete-member')?.addEventListener('click', async () => {
+      if (!await confirmAction('Xóa thành viên?', 'Hồ sơ và lịch sử điểm của ' + existing.name + ' sẽ bị xóa trên thiết bị này.', 'Tiếp tục xóa')) return;
+      if (!await confirmAction('Xác nhận lần 2', 'Thao tác này sẽ xóa vĩnh viễn hồ sơ trên thiết bị. Anh có thể khôi phục từ bản sao lưu JSON.', 'Xóa hồ sơ')) return;
+      const next = D.clone(state);
+      next.members = next.members.filter(member => member.id !== existing.id);
+      save(next);
+      go('#members');
+      afterSave('Đã xóa thành viên.');
+    });
+    setupImagePanel();
+    profileHeader();
+  }
+
+  function readManual() {
+    const form = q('#profile-fields');
+    const military = q('#military-fields');
+    if (!form.reportValidity() || !military.reportValidity()) return null;
+    const basic = new FormData(form);
+    const next = D.clone(draft);
+    const name = basic.get('name').trim(), id = basic.get('id').trim();
+    if (!name || !D.validId(id)) throw new Error('Tên và ID game hợp lệ là bắt buộc.');
+    if (state.members.some(member => member.id === id && member.id !== originalId)) throw new Error('ID game này đã có hồ sơ.');
+    next.id = id;
+    next.name = name;
+    next.level = basic.get('level') ? Number(basic.get('level')) : null;
+    next.classId = basic.get('classId') || null;
+    const day = basic.get('updatedAt');
+    next.updatedAt = day === localDay() ? D.stamp() : dateAtNoon(day);
+    for (const [key, value] of new FormData(military)) {
+      if (value === '') delete next.military[key];
+      else next.military[key] = Number(value);
+    }
+    return next;
+  }
+
+  function commitProfile(fromImage) {
+    try {
+      if (pending && !fromImage) throw new Error('Hãy chốt hoặc hủy phiếu đối chiếu ảnh trước khi lưu hồ sơ.');
+      const nextMember = readManual();
+      if (!nextMember) return false;
+      const total = D.score(nextMember, state).total;
+      nextMember.history.push({ at: nextMember.updatedAt, total, reason: fromImage ? 'Nhập từ ảnh đã xác nhận' : 'Cập nhật thủ công' });
+      nextMember.history.sort((a,b) => Date.parse(a.at) - Date.parse(b.at));
+      const next = D.clone(state);
+      const index = next.members.findIndex(member => member.id === originalId);
+      if (index < 0) next.members.push(nextMember);
+      else next.members[index] = nextMember;
+      save(next);
+      go(memberHref(nextMember.id));
+      afterSave('Đã chốt cập nhật · ' + amount(total) + ' điểm.');
+      return true;
+    } catch (error) {
+      notice(error.message, true);
+      return false;
+    }
+  }
+
+  function setupImagePanel() {
+    const picker = q('#scan-files');
+    const scan = q('#scan');
+    const panel = q('#scan-review');
+    const message = q('#scan-status');
+    picker.addEventListener('change', () => {
+      clearScan();
+      panel.hidden = true;
+      picker.setCustomValidity('');
+      const files = [...picker.files];
+      if (files.length > 12 || files.some(file => file.size > 14 * 1024 * 1024 || !file.type.startsWith('image/'))) {
+        message.textContent = 'Chọn tối đa 12 ảnh, mỗi ảnh tối đa 14 MB.';
+        scan.disabled = true;
+        return;
+      }
+      scanFiles = files;
+      scanPreviews = files.map(file => URL.createObjectURL(file));
+      q('#scan-previews').innerHTML = scanPreviews.map((url,i) =>
+        '<img src="' + escape(url) + '" alt="Ảnh ' + (i + 1) + '">').join('');
+      scan.disabled = !files.length;
+      message.textContent = files.length ? files.length + ' ảnh sẵn sàng' : '';
+    });
+    scan.addEventListener('click', async () => {
+      const active = draft;
+      const files = [...scanFiles];
+      pending = null;
+      panel.hidden = true;
+      scan.disabled = true;
+      picker.disabled = true;
+      message.textContent = 'Đang chuẩn bị nhận dạng ảnh…';
+      try {
+        const result = await AEVNVision.scan(files, state.catalog, status => {
+          if (draft === active) message.textContent = status;
+        });
+        if (draft !== active || !scan.isConnected) return;
+        const basic = new FormData(q('#profile-fields'));
+        pending = D.patchFromImage(result, state, { ...draft, id: basic.get('id'), name: basic.get('name'),
+          level: basic.get('level') ? Number(basic.get('level')) : null, classId: basic.get('classId') || null });
+        message.textContent = (pending.length ? pending.length + ' giá trị đọc được.' : 'Chưa đọc được giá trị đủ rõ.') +
+          (result.conflicts ? ' ' + result.conflicts + ' giá trị giữa các ảnh mâu thuẫn và đã được bỏ qua.' : '');
+        if (pending.length) showImageReview(panel);
+        else {
+          pending = null;
+          panel.hidden = false;
+          panel.innerHTML = '<div class="hint warn">Hãy thử ảnh rõ hơn, giữ đủ tên và vòng lỗ hoặc nhập tay ở dưới. Dữ liệu hồ sơ đã được giữ nguyên.</div>';
+        }
+      } catch (error) {
+        if (!scan.isConnected || draft !== active) return;
+        message.textContent = error.message || 'Không đọc được ảnh.';
+      } finally {
+        if (scan.isConnected && draft === active) {
+          scan.disabled = !scanFiles.length;
+          picker.disabled = false;
+        }
+      }
+    });
+  }
+
+  function showImageReview(panel) {
+    panel.hidden = false;
+    panel.innerHTML = '<form id="image-corrections" class="hint"><h3>Đối chiếu kết quả đọc ảnh</h3>' +
+      '<p>Bỏ chọn mục không muốn áp dụng hoặc sửa giá trị trước khi chốt. Mục ảnh chưa đọc được giữ giá trị đang có.</p>' +
+      pending.map((item, index) => {
+        const key = 'value-' + index;
+        let field;
+        if (item.kind === 'profile' && item.key === 'classId') field = select('Giá trị mới', key, classOptions(item.value), 'required');
+        else if (item.kind === 'profile' && ['name','id'].includes(item.key)) field = input('Giá trị mới', key, item.value,
+          'required maxlength="' + (item.key === 'id' ? '24" pattern="[0-9]{1,24}' : '100') + '"');
+        else {
+          const treasure = item.kind === 'holes' && state.catalog.find(t => t.id === item.key);
+          const max = treasure ? state.rules.groups[treasure.group].max : item.key === 'level' ? 999 : 1000000000;
+          const step = item.kind === 'military' && !['hp','atk'].includes(item.key) ? 'any' : '1';
+          field = input('Giá trị mới', key, item.value, 'required min="' + (item.key === 'level' ? 1 : 0) +
+            '" max="' + max + '" step="' + step + '"', 'number');
+        }
+        return '<div class="review-row"><input type="checkbox" aria-label="Áp dụng ' + escape(item.label) + '" name="use-' + index +
+          '" checked><span><strong>' + escape(item.label) + '</strong><br><small>Hiện tại · ' +
+          escape(item.old ?? 'Chưa nhập') + '</small></span>' + field + '</div>';
+      }).join('') + actions(btn('Chốt cập nhật', 'type="submit"') + btn('Hủy phiếu', 'type="button" id="cancel-review"', 'alt')) + '</form>';
+    const form = q('#image-corrections');
+    qa('input[type=checkbox]', form).forEach((box,index) => {
+      box.addEventListener('change', () => { form.elements['value-' + index].disabled = !box.checked; });
+    });
+    q('#cancel-review').addEventListener('click', () => { pending = null; panel.hidden = true; });
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      const selected = pending.map((item,index) => [item,form.elements['value-' + index],form.elements['use-' + index].checked])
+        .filter(([, , checked]) => checked);
+      if (!selected.length) { notice('Chọn ít nhất một mục để chốt.', true); return; }
+      const groups = new Set();
+      for (const [item, field] of selected) {
+        if (item.kind === 'profile') q('#profile-fields').elements[item.key].value = field.value;
+        else if (item.kind === 'military') q('#military-fields').elements[item.key].value = field.value;
+        else {
+          draft.holes[item.key] = field.valueAsNumber;
+          groups.add(state.catalog.find(t => t.id === item.key).group);
+        }
+      }
+      for (const key of groups) refreshGroup(key);
+      commitProfile(true);
+    });
+  }
+
+  function addFormulaHistory(next, reason) {
+    const at = D.stamp();
+    for (const member of next.members) {
+      const old = state.members.find(previous => previous.id === member.id);
+      const total = D.score(member, next).total;
+      if (old && total !== D.score(old, state).total) member.history.push({ at, total, reason });
+    }
+  }
+
+  function settingCard() {
+    const groupRows = D.groupKeys.map(key => '<div class="row split actions"><strong>' + escape(D.groups[key].label) +
+      '</strong></div>' + fields(input('Lỗ tối đa', key + '-max', state.rules.groups[key].max, 'required min="1" max="20" step="1"', 'number') +
+        input('Điểm mỗi lỗ', key + '-points', state.rules.groups[key].points, 'required min="0" max="10000" step="any"', 'number'))).join('');
+    const militaryRows = D.militaryKeys.map(key => '<div class="row split actions"><strong>' + escape(D.labels[key]) +
+      '</strong></div>' + fields(input('Mốc chỉ số', key + '-divisor', state.rules.military[key].divisor,
+      'required min="0.01" max="1000000000" step="any"', 'number') + input('Điểm mỗi mốc', key + '-points',
+      state.rules.military[key].points, 'required min="0" max="10000" step="any"', 'number'))).join('');
+    return card('Công thức tính điểm', '<form id="rules">' +
+      input('Nhắc khi quá số ngày', 'staleDays', state.rules.staleDays, 'required min="1" max="365" step="1"', 'number') +
+      '<details class="group actions"><summary><span class="title">Bảo vật</span></summary><div class="group-body">' + groupRows + '</div></details>' +
+      '<details class="group actions"><summary><span class="title">Quân bị</span></summary><div class="group-body">' + militaryRows + '</div></details>' +
+      actions(btn('Lưu công thức')) + '</form>', 'Tự tính lại điểm cả quân đoàn. Quân bị lấy phần nguyên của từng mốc.');
+  }
+
+  function settings() {
+    view.innerHTML = heading('Cài đặt', 'Quản lý công thức, danh mục và sao lưu JSON.') + '<div class="stack">' +
+      card('Sao lưu dữ liệu', '<div class="row">' + btn('Xuất JSON', 'type="button" id="export"') +
+        btn('Nạp hai hồ sơ mẫu', 'type="button" id="demo"', 'alt') + '</div>' +
+        '<form id="import" class="actions"><label class="field">Tệp sao lưu AEVN V1 hoặc bản xuất thành viên Firebase' +
+        '<input required name="backup" type="file" accept=".json,application/json"></label>' +
+        actions(btn('Nhập JSON', '', 'alt')) + '</form>',
+        'Dữ liệu V1 được lưu riêng trên thiết bị. Giữ bản JSON để chuyển hoặc khôi phục khi cần.') +
+      settingCard() + card('Danh mục bảo vật', '<form id="catalog-form"></form><div id="catalog-list" class="actions"></div>',
+        state.catalog.length + ' bảo vật đang dùng trong công thức.') + '</div>';
+
+    q('#rules').addEventListener('submit', event => {
+      event.preventDefault();
+      try {
+        const values = Object.fromEntries(new FormData(event.currentTarget));
+        const next = D.clone(state);
+        next.rules.staleDays = Number(values.staleDays);
+        for (const key of D.groupKeys) {
+          next.rules.groups[key].max = Number(values[key + '-max']);
+          next.rules.groups[key].points = Number(values[key + '-points']);
+        }
+        for (const key of D.militaryKeys) {
+          next.rules.military[key].divisor = Number(values[key + '-divisor']);
+          next.rules.military[key].points = Number(values[key + '-points']);
+        }
+        addFormulaHistory(next, 'Đổi công thức');
+        save(next);
+        afterSave('Đã tính lại điểm cho ' + next.members.length + ' thành viên.');
+      } catch (error) { notice(error.message, true); }
+    });
+
+    q('#export').addEventListener('click', () => {
+      const url = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2) + '\n'], { type: 'application/json' }));
+      Object.assign(document.createElement('a'), { href: url, download: 'aevn-v1-' + localDay() + '.json' }).click();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      notice('Đã tạo bản sao lưu JSON.');
+    });
+
+    const applyBackup = async (backup, label) => {
+      if (state.members.length && !await confirmAction('Thay dữ liệu trên thiết bị?',
+        'Dữ liệu mới sẽ thay danh sách, danh mục và công thức hiện tại. Hãy xuất JSON trước nếu cần giữ bản cũ.', 'Thay dữ liệu')) return;
+      save(backup);
+      go('#home');
+      afterSave(label + ' · ' + backup.members.length + ' hồ sơ.');
+    };
+
+    q('#demo').addEventListener('click', () => applyBackup(D.examples(), 'Đã nạp hai hồ sơ mẫu').catch(error => notice(error.message, true)));
+    q('#import').addEventListener('submit', async event => {
+      event.preventDefault();
+      try {
+        const file = event.currentTarget.elements.backup.files[0];
+        if (!file || file.size > 10 * 1024 * 1024) throw new Error('Chọn tệp JSON không quá 10 MB.');
+        const raw = JSON.parse((await file.text()).replace(/^\uFEFF/, ''));
+        const next = raw?.schema === 1 ? D.validate(raw) : D.migrateFirebase(raw);
+        await applyBackup(next, 'Đã nhập dữ liệu');
+      } catch (error) { notice('Không nhập được JSON. ' + error.message, true); }
+    });
+    drawCatalog();
+  }
+
+  function drawCatalog(edit = null) {
+    const form = q('#catalog-form');
+    const list = q('#catalog-list');
+    form.innerHTML = fields(input('Tên bảo vật', 'name', edit?.name, 'required maxlength="100"') +
+      select('Nhóm bảo vật', 'group', D.groupKeys.map(key => opt(key, D.groups[key].label, edit?.group === key)).join(''))) +
+      actions(btn(edit ? 'Lưu bảo vật' : 'Thêm bảo vật') + (edit ? btn('Hủy sửa', 'type="button" id="cancel-catalog"', 'alt') : ''));
+    form.onsubmit = event => {
+      event.preventDefault();
+      try {
+        const data = new FormData(form);
+        const name = data.get('name').trim(), group = data.get('group');
+        if (!D.normalize(name)) throw new Error('Tên bảo vật không hợp lệ.');
+        if (state.catalog.some(item => item.id !== edit?.id && D.normalize(item.name) === D.normalize(name))) throw new Error('Tên bảo vật đã tồn tại.');
+        const next = D.clone(state);
+        if (edit) Object.assign(next.catalog.find(item => item.id === edit.id), { name, group });
+        else {
+          const base = D.treasureId(name).slice(0, 105);
+          let id = base, order = 2;
+          while (next.catalog.some(item => item.id === id)) id = base + '-' + order++;
+          next.catalog.push({ id, name, group });
+        }
+        addFormulaHistory(next, 'Đổi danh mục bảo vật');
+        save(next);
+        drawCatalog();
+        afterSave('Đã lưu danh mục bảo vật.');
+      } catch (error) { notice(error.message, true); }
+    };
+    q('#cancel-catalog')?.addEventListener('click', () => drawCatalog());
+    list.innerHTML = D.groupKeys.map(key => '<details class="group actions"><summary><span class="title">' +
+      escape(D.groups[key].label) + '</span></summary><div class="group-body">' +
+      state.catalog.filter(item => item.group === key).map(item => '<div class="list-item"><span>' + escape(item.name) +
+        '</span><div class="row">' + btn('Sửa', 'type="button" data-edit="' + item.id + '"', 'alt small') +
+        btn('Xóa', 'type="button" data-remove="' + item.id + '"', 'bad small') + '</div></div>').join('') + '</div></details>').join('');
+    list.onclick = async event => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      const item = state.catalog.find(candidate => candidate.id === (button.dataset.edit || button.dataset.remove));
+      if (!item) return;
+      if (button.dataset.edit) { drawCatalog(item); q('input[name=name]', form).focus(); return; }
+      if (!await confirmAction('Xóa ' + item.name + '?', 'Số lỗ của bảo vật này sẽ được bỏ khỏi hồ sơ thành viên và điểm được tính lại.', 'Xóa bảo vật')) return;
+      const next = D.clone(state);
+      next.catalog = next.catalog.filter(candidate => candidate.id !== item.id);
+      next.members.forEach(member => { delete member.holes[item.id]; });
+      addFormulaHistory(next, 'Xóa bảo vật');
+      save(next);
+      drawCatalog();
+      afterSave('Đã xóa bảo vật và tính lại điểm.');
+    };
+  }
+
+  function route() {
+    const route = location.hash.slice(1) || 'home';
+    const page = route.startsWith('member/') ? 'members' : route;
+    for (const item of qa('[data-view]')) {
+      if (item.dataset.view === page) item.setAttribute('aria-current', 'page');
+      else item.removeAttribute('aria-current');
+    }
+    if (!route.startsWith('member/')) { draft = null; clearScan(); }
+    if (route.startsWith('member/')) profile(route.slice('member/'.length));
+    else if (page === 'members') members();
+    else if (page === 'rank') rankings();
+    else if (page === 'settings') settings();
+    else home();
+  }
+
+  function go(hash) {
+    try { history.pushState(null, '', hash); }
+    catch { location.hash = hash; return; }
+    route();
+    window.scrollTo(0, 0);
+  }
+
+  window.addEventListener('hashchange', () => { notice(); route(); window.scrollTo(0,0); });
+  q('#storage-state').textContent = storageAvailable ? 'Lưu trên thiết bị' : 'Chỉ giữ trong phiên';
+  route();
+  if (startupMessage) notice(startupMessage, true);
+})();
+</script>
+</body>
+</html>
