@@ -11,7 +11,7 @@
 .shell{max-width:1180px;margin:auto;padding:0 clamp(14px,4vw,38px) calc(92px + env(safe-area-inset-bottom))}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:75px;border-bottom:1px solid var(--line);margin-bottom:18px}
 .brand{display:flex;gap:10px;align-items:center;font-weight:850;letter-spacing:.055em;color:var(--gold);font-size:1.05rem}.brand-shield{display:grid;place-items:center;width:39px;height:39px;flex:none;border-radius:12px;border:1px solid #765339;background:linear-gradient(145deg,#412840,#24172d);color:var(--gold);font-size:1.15rem}
-.brand small{display:block;font-size:.64rem;font-weight:600;letter-spacing:.035em}.storage{color:var(--muted);font-size:.72rem;white-space:nowrap}
+.access-header{justify-content:flex-end}.access-header #access-label{overflow-wrap:anywhere;font-weight:700}.access-header .btn{white-space:nowrap}.brand small{display:block;font-size:.64rem;font-weight:600;letter-spacing:.035em}.storage{color:var(--muted);font-size:.72rem;white-space:nowrap}
 .lead{display:flex;justify-content:space-between;align-items:end;gap:15px;flex-wrap:wrap;margin:0 0 19px}.lead p,.card-head p{color:var(--muted);margin-top:5px}.stack{display:grid;gap:15px}.card{min-width:0;background:linear-gradient(165deg,#211a30 0,#191425 95%);border:1px solid var(--line);border-radius:var(--radius);padding:clamp(14px,3.1vw,25px)}.card-head{margin-bottom:14px}.hero{position:relative;overflow:hidden;isolation:isolate;min-height:215px;display:grid;justify-items:start;align-content:center;gap:12px;background:radial-gradient(ellipse at 92% 12%,#623d47 0, transparent 46%),linear-gradient(135deg,#312344,#1e1a30 75%);border-color:#60464e;padding:clamp(19px,5vw,45px)}
 .hero::before,.hero::after{content:"";position:absolute;z-index:-1;pointer-events:none;right:-18px;top:50%;width:clamp(145px,38vw,350px);aspect-ratio:1;transform:translateY(-50%) rotate(31deg);border:1px solid #eec27939;border-radius:35% 0 35% 0}
 .hero::after{right:8px;width:clamp(120px,32vw,295px);border-color:#eec27923;transform:translateY(-50%) rotate(31deg)} .hero h1{max-width:15ch;text-wrap:balance}.hero p{max-width:40ch;color:#e1ccd8}.hero .title-accent{color:var(--gold)}
@@ -24,7 +24,7 @@ input:not([type=checkbox]), select,textarea{width:100%;min-width:0;min-height:44
 .list{display:grid;gap:0}.list-item{padding:11px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;align-items:center;min-width:0}.list-item:last-child{border-bottom:0}.person{display:flex;gap:10px;align-items:center;min-width:0}.avatar{width:37px;height:37px;flex:none;display:grid;place-items:center;border:1px solid #60506b;border-radius:11px;background:#382842;color:var(--gold);font-weight:790}.person strong,.person small{display:block;overflow-wrap:anywhere}.points{color:var(--gold);font-size:1.03rem;white-space:nowrap;font-variant-numeric:tabular-nums}.points-big{font-size:clamp(2.3rem,10vw,4rem);line-height:1;color:var(--gold);font-variant-numeric:tabular-nums;font-weight:850;letter-spacing:-.06em}.group{border:1px solid var(--line);border-radius:12px;overflow:hidden}.group>summary{cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 13px;font-weight:720;background:#261d34;list-style:none}.group>summary::before{content:"＋";color:var(--gold)}.group[open]>summary::before{content:"−"}.group>summary .title{margin-right:auto}.group-body{padding:0 12px 12px}.treasure-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}.treasure-row:last-of-type{border-bottom:0}.treasure-caption{flex:1 1 142px}.treasure-caption strong,.treasure-caption small{display:block}.sockets{display:flex;gap:2px;flex-wrap:wrap}.socket{width:35px;height:40px;display:grid;place-items:center;border:0;background:transparent;padding:0;color:#a9979d}.socket::before{content:"";width:20px;height:20px;border-radius:50%;border:1px solid #80624d;background:#332420;box-shadow:inset 0 1px 6px #130d10}.socket.on::before{border-color:#89e8a9;background:radial-gradient(circle at 35% 27%,#a0f0b8,#30bf72 37%,#194b3d 74%);box-shadow:0 0 8px #3dbf704a}.socket:hover::before{border-color:var(--gold)}.socket[aria-pressed=true]{color:var(--green)}
 .scroll{overflow:auto}table{border-collapse:collapse;width:100%;font-size:.88rem}th,td{padding:10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}th{background:#282034;color:#e2d4ed;white-space:nowrap}td:first-child{white-space:nowrap}td a{color:var(--gold)}tr:last-child td{border-bottom:0}
 .notice{padding:11px 13px;margin-bottom:12px;border:1px solid #3d6a54;background:#19382f;color:#c7f6da;border-radius:11px;white-space:pre-line}.notice.error,.hint.warn{background:#402632;color:#ffccbd;border-color:#73404e}.hint{padding:11px 13px;border:1px solid #544263;border-radius:10px;background:#251e33;color:var(--muted);font-size:.88rem}.hint p+p{margin-top:5px}.scan-preview{display:flex;gap:8px;overflow:auto;margin-top:10px}.scan-preview img{width:105px;height:76px;object-fit:contain;background:#1b1524;border:1px solid var(--line);border-radius:8px}.review-row{display:grid;grid-template-columns:auto minmax(105px,1fr) minmax(90px,.65fr);gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.review-row input,.review-row select{min-height:42px}.change.up{color:var(--green)}.change.down{color:var(--danger)}
-.bottom{position:fixed;z-index:10;bottom:0;left:0;right:0;background:#15101fee;border-top:1px solid #4a3b55;backdrop-filter:blur(18px);padding:5px 9px calc(5px + env(safe-area-inset-bottom))}.bottom-inner{max-width:580px;margin:auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}.nav-item{display:grid;justify-items:center;align-content:center;gap:3px;min-height:54px;border-radius:10px;color:#d0bdda;font-weight:700;font-size:clamp(.64rem,2.7vw,.78rem);white-space:nowrap}.nav-item .icon{font-size:1.05rem;line-height:1.1}.nav-item[aria-current=page]{background:#38283d;color:#f4cf8c}.nav-item:hover{background:#2d2339}
+.bottom{position:fixed;z-index:10;bottom:0;left:0;right:0;background:#15101fee;border-top:1px solid #4a3b55;backdrop-filter:blur(18px);padding:5px 9px calc(5px + env(safe-area-inset-bottom))}.bottom-inner{max-width:580px;margin:auto;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}.bottom-inner.member-nav{grid-template-columns:repeat(2,1fr)}.nav-item{display:grid;justify-items:center;align-content:center;gap:3px;min-height:54px;border-radius:10px;color:#d0bdda;font-weight:700;font-size:clamp(.64rem,2.7vw,.78rem);white-space:nowrap}.nav-item .icon{font-size:1.05rem;line-height:1.1}.nav-item[aria-current=page]{background:#38283d;color:#f4cf8c}.nav-item:hover{background:#2d2339}
 dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radius:16px;padding:20px;max-width:min(92vw,480px);box-shadow:0 16px 70px #08050c}dialog::backdrop{background:#0a0715b9}dialog p{margin-top:10px;color:var(--muted)}
 @media(min-width:700px){.metrics{grid-template-columns:repeat(4,minmax(0,1fr))}.columns{grid-template-columns:repeat(2,minmax(0,1fr))}.hero h1{max-width:20ch}.metric{padding:17px}.treasure-row{flex-wrap:nowrap}} @media(max-width:350px){.btn{padding-inline:10px}.socket{width:31px}.storage{display:none}} @media(prefers-reduced-motion:no-preference){html:focus-within{scroll-behavior:smooth}}
 </style>
@@ -33,18 +33,24 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
 <div class="shell">
   <header class="top">
     <a href="#home" class="brand"><span class="brand-shield" aria-hidden="true">⚔</span><span>AEVN<small>Đại Chiến Tam Quốc</small></span></a>
-    <span class="storage" id="storage-state">Lưu trên thiết bị</span>
+    <div class="row access-header"><span class="storage" id="storage-state">Lưu trên thiết bị</span><span id="access-label" class="muted"></span>
+    <button id="access-out" class="btn alt small" type="button" hidden>Đăng xuất</button></div>
   </header>
   <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
   <main id="view" tabindex="-1"></main>
 </div>
-<nav class="bottom" aria-label="Điều hướng">
-  <div class="bottom-inner">
+<nav id="bottom-bar" class="bottom" aria-label="Điều hướng" hidden>
+  <div id="nav-admin" class="bottom-inner" hidden>
     <a class="nav-item" href="#home" data-view="home"><span class="icon" aria-hidden="true">◈</span>Tổng quan</a>
     <a class="nav-item" href="#members" data-view="members"><span class="icon" aria-hidden="true">♟</span>Thành viên</a>
     <a class="nav-item" href="#events" data-view="events"><span class="icon" aria-hidden="true">▣</span>Sự kiện</a>
     <a class="nav-item" href="#rank" data-view="rank"><span class="icon" aria-hidden="true">♜</span>Xếp hạng</a>
+    <a id="fund-nav" class="nav-item" href="#fund" data-view="fund" hidden><span class="icon" aria-hidden="true">▰</span>Quỹ</a>
     <a class="nav-item" href="#settings" data-view="settings"><span class="icon" aria-hidden="true">⚙</span>Cài đặt</a>
+  </div>
+  <div id="nav-member" class="bottom-inner member-nav" hidden>
+    <a class="nav-item" href="#home" data-view="home"><span class="icon" aria-hidden="true">♟</span>Hồ sơ</a>
+    <a id="member-event-nav" class="nav-item" href="#join" data-view="events"><span class="icon" aria-hidden="true">▣</span>Sự kiện</a>
   </div>
 </nav>
 <dialog id="confirm-dialog"><form method="dialog">
@@ -1055,12 +1061,12 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       await loadScript('firebase-app-compat.js');
       await Promise.all([loadScript('firebase-firestore-compat.js'),loadScript('firebase-auth-compat.js')]);
       const demo=location.hostname==='127.0.0.1' && new URLSearchParams(location.search).has('testShared');
-      const app=firebase.initializeApp(demo ? { ...eventConfig,projectId:'demo-aevn' } : eventConfig,'aevnShared');
+      const app=firebase.initializeApp(demo ? { ...eventConfig,projectId:'demo-aevn' } : eventConfig,'aevnAccessV1');
       const db=app.firestore(), auth=app.auth();
       if(demo){ db.useEmulator('127.0.0.1',8080); auth.useEmulator('http://127.0.0.1:9099',{disableWarnings:true}); }
       const ref=db.collection('aevnV1Shared').doc('v1');
       return {db,auth,events:ref.collection('events'),signups:ref.collection('signups'),
-        owners:ref.collection('owners'),members:ref.collection('members'),value:firebase.firestore.FieldValue,
+        owners:ref.collection('owners'),members:ref.collection('members'),fund:ref.collection('fund'),fundEntries:ref.collection('fundEntries'),value:firebase.firestore.FieldValue,
         timestamp:firebase.firestore.Timestamp};
     })().catch(error=>{eventConnection=null;throw error;});
     return eventConnection;
@@ -1127,7 +1133,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
             '<p class="muted">Hạn đăng ký · '+escape(stampText(event.deadline))+'</p>'+
             '<p class="muted">Đã đăng ký · '+event.count+(event.capacity===null?'':'/'+event.capacity)+'</p>'+
             (event.description?'<p class="actions event-notes">'+escape(event.description)+'</p>':''))+
-          card('Tự đăng ký',status==='open'?'<form id="self-register">'+input('ID game','gameId','','required inputmode="numeric" pattern="[0-9]{1,24}" maxlength="24"')+
+          card('Tự đăng ký',status==='open'?'<form id="self-register">'+input('ID game','gameId',signedMember?.id || '', 'required inputmode="numeric" pattern="[0-9]{1,24}" maxlength="24"'+(signedMember?' readonly':''))+
             actions(btn('Xác nhận đăng ký'))+'</form>':empty(eventLabels[status]+'. Hiện không thể đăng ký.'))+'</div>';
         q('#self-register')?.addEventListener('submit',async e=>{
           e.preventDefault();
@@ -1162,29 +1168,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     return user && (await service.owners.doc(user.uid).get({source:'server'})).exists ? user : null;
   }
 
-  function renderOrganizerLogin(service) {
-    view.innerHTML=heading('Ban tổ chức','Đăng nhập để công bố hoặc quản lý sự kiện chung.',link('Sự kiện','#events','alt'))+
-      card('Đăng nhập', '<form id="organizer-login">'+fields(
-        input('Email hoặc tên Admin','email','','required autocomplete="username" maxlength="160"')+
-        input('Mật khẩu','password','','required autocomplete="current-password"','password'))+
-        actions(btn('Đăng nhập'))+'</form>');
-    q('#organizer-login').addEventListener('submit',async e=>{
-      e.preventDefault();
-      const form=e.currentTarget, data=new FormData(form), submit=form.querySelector('button');
-      submit.disabled=true;
-      const login=String(data.get('email')).trim().toLowerCase();
-      try{
-        const result=await service.auth.signInWithEmailAndPassword(login==='admin'?'admin@data-aevn.firebaseapp.com':login,String(data.get('password')));
-        if(!(await service.owners.doc(result.user.uid).get({source:'server'})).exists) {
-          await service.auth.signOut();
-          throw new Error('Tài khoản chưa được cấp quyền tổ chức sự kiện.');
-        }
-        route();
-      }catch(error){
-        if(form.isConnected)notice(error.code?'Không đăng nhập được ban tổ chức. Kiểm tra tài khoản hoặc cấu hình Firebase.':error.message,true);
-      }finally{if(submit.isConnected) submit.disabled=false;}
-    });
-  }
+  function renderOrganizerLogin() { showAccessLogin('admin'); }
 
   async function freshSharedRoster(service) {
     const roster=await getFirebaseRoster();
@@ -1220,7 +1204,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
   }
 
   function signOutButton(service) {
-    q('#organizer-signout')?.addEventListener('click',async()=>{await service.auth.signOut();route();});
+    q('#organizer-signout')?.addEventListener('click',()=>q('#access-out').click());
   }
 
   function organizerIndex(service,list) {
@@ -1898,6 +1882,277 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     };
   }
 
+  const testShared = location.hostname === '127.0.0.1' && new URLSearchParams(location.search).has('testShared');
+  const lanHost = /^(?:10\.|192\.168\.|172\.(?:1[6-9]|2[0-9]|3[01])\.)[0-9.]+$/.test(location.hostname);
+  const offlineUse = location.protocol === 'file:' || location.protocol === 'http:' &&
+    (lanHost || ['localhost','127.0.0.1'].includes(location.hostname)) && !testShared;
+  const accessKey = 'aevn-access-v1';
+  let accessMode = offlineUse ? 'offline' : 'guest';
+  let signedMember = null, accessVersion = 0;
+
+  function rememberAccess(mode, id = null) {
+    accessVersion++;
+    accessMode = mode;
+    if (mode !== 'member') signedMember = null;
+    try {
+      if (mode === 'guest' || mode === 'offline') sessionStorage.removeItem(accessKey);
+      else sessionStorage.setItem(accessKey,JSON.stringify({mode,id}));
+    } catch {}
+  }
+
+  function navAccess(route) {
+    const legacy = accessMode === 'admin' || accessMode === 'offline';
+    q('#nav-admin').hidden = !legacy;
+    q('#nav-member').hidden = accessMode !== 'member';
+    q('#fund-nav').hidden = accessMode !== 'admin';
+    q('#access-out').hidden = accessMode !== 'admin' && accessMode !== 'member';
+    q('#bottom-bar').hidden = !legacy && accessMode !== 'member';
+    q('#access-label').textContent = accessMode === 'admin' ? 'Admin' : signedMember ? signedMember.name : '';
+    if (route.startsWith('join') || route.startsWith('organizer')) q('#member-event-nav')?.setAttribute('aria-current','page');
+  }
+
+  async function readMemberAccess(id) {
+    if (!D.validId(id)) throw new Error('Nhập ID game bằng số.');
+    const prefix='/players/'+encodeURIComponent(id);
+    const [name,score]=await Promise.all([readFirebase(prefix+'/game_name.json'),readFirebase(prefix+'/total_score.json')]);
+    if (name===null&&score===null) throw new Error('ID game chưa có trong danh sách Firebase.');
+    const number=typeof score==='number'||typeof score==='string'&&score.trim()?Number(String(score).replace(',','.')):null;
+    return D.mergePublicFirebase(D.baseState(),[{id,name,oldScore:number}]).next.members[0];
+  }
+
+  function memberHome() {
+    const member=signedMember;
+    if(!member){showAccessLogin();return;}
+    view.innerHTML=heading(member.name,'Hồ sơ thành viên · ID '+member.id,link('Đăng ký sự kiện','#join'))+
+      '<div class="stack">'+card('Thông tin trong game',
+        '<div class="metrics">'+tile('ID game',member.id,true)+tile('Điểm Firebase',
+          Number.isFinite(member.legacy.oldScore)?amount(member.legacy.oldScore):'—')+'</div>',
+        'Thông tin được lấy từ danh sách công khai của quân đoàn.')+
+      card('Sự kiện chung',link('Xem và đăng ký sự kiện','#join','alt'),
+        'Mở lịch sự kiện để chọn chương trình đang nhận đăng ký.')+'</div>';
+  }
+
+  function showAccessLogin(choice='member') {
+    const admin=choice==='admin';
+    view.innerHTML=heading('Đăng nhập AEVN','Chọn vai trò để vào trang quản lý quân đoàn.')+
+      '<div class="stack">'+card('', '<div class="row">'+
+        btn('Thành viên','type="button" id="mode-member" aria-pressed="'+!admin+'" ',admin?'alt':'')+
+        btn('Admin','type="button" id="mode-admin" aria-pressed="'+admin+'" ',admin?'':'alt')+'</div>')+
+      (admin?card('Đăng nhập Admin','<form id="organizer-login">'+fields(
+        input('Tài khoản Admin','email','','required autocomplete="username" maxlength="160"')+
+        input('Mật khẩu','password','','required autocomplete="current-password"','password'))+
+        actions(btn('Đăng nhập Admin'))+'</form>','Dành cho ban tổ chức và quản lý quỹ.'):
+        card('Đăng nhập thành viên','<form id="member-login">'+
+          input('ID game','gameId','','required inputmode="numeric" pattern="[0-9]{1,24}" maxlength="24"')+
+          actions(btn('Vào hồ sơ thành viên'))+'</form>','Dùng ID để mở hồ sơ công khai của anh.'))+
+      actions(link('Xem sự kiện đang mở','#join','alt'))+'</div>';
+    q('#mode-member').addEventListener('click',()=>{notice();showAccessLogin('member');});
+    q('#mode-admin').addEventListener('click',()=>{notice();showAccessLogin('admin');});
+    const form=q(admin?'#organizer-login':'#member-login');
+    form.addEventListener('submit',async e=>{
+      e.preventDefault();
+      const submit=form.querySelector('button');
+      const data=new FormData(form);
+      submit.disabled=true;
+      const original=location.hash;
+      try{
+        if(admin){
+          const service=await sharedAccess();
+          await service.auth.setPersistence(firebase.auth.Auth.Persistence.SESSION);
+          const login=String(data.get('email')).trim().toLowerCase();
+          const result=await service.auth.signInWithEmailAndPassword(login==='admin'?'admin@data-aevn.firebaseapp.com':login,
+            String(data.get('password')));
+          const allowed=(await service.owners.doc(result.user.uid).get({source:'server'})).exists;
+          if(!allowed){await service.auth.signOut();throw new Error('Tài khoản chưa được cấp quyền Admin.');}
+          if(!form.isConnected){await service.auth.signOut();return;}
+          rememberAccess('admin');
+          if(original.startsWith('#organizer')||original==='#fund')route();
+          else go('#home');
+          notice();
+        }else{
+          const member=await readMemberAccess(String(data.get('gameId')).trim());
+          if(eventConnection){
+            const service=await eventConnection.catch(()=>null);
+            if(service?.auth.currentUser)await service.auth.signOut();
+          }
+          if(!form.isConnected)return;
+          signedMember=member;
+          rememberAccess('member',member.id);
+          go('#home');
+          notice();
+        }
+      }catch(error){
+        if(form.isConnected)notice(error.code?.startsWith('auth/') ?
+          'Không đăng nhập được Admin. Kiểm tra tài khoản, mật khẩu hoặc cài đặt Firebase.' : error.message,true);
+      } finally {if(submit.isConnected)submit.disabled=false;}
+    });
+  }
+
+  function restoreAccess() {
+    if(offlineUse)return;
+    let selected;
+    try{selected=JSON.parse(sessionStorage.getItem(accessKey));}catch{return;}
+    const attempt=accessVersion;
+    if(selected?.mode==='member'&&D.validId(selected.id)){
+      void readMemberAccess(selected.id).then(member=>{
+        if(accessVersion!==attempt)return;
+        signedMember=member;
+        rememberAccess('member',member.id);
+        route();
+      }).catch(()=>{if(accessVersion===attempt)rememberAccess('guest');});
+    }else if(selected?.mode==='admin'){
+      void sharedAccess().then(service=>organizerUser(service)).then(user=>{
+        if(accessVersion!==attempt)return;
+        if(user){rememberAccess('admin');route();}
+        else rememberAccess('guest');
+      }).catch(()=>{if(accessVersion===attempt)rememberAccess('guest');});
+    }
+  }
+
+  q('#access-out').addEventListener('click',async()=>{
+    const admin=accessMode==='admin';
+    rememberAccess(offlineUse?'offline':'guest');
+    go('#login');
+    if(admin){
+      const service=await sharedAccess().catch(()=>null);
+      await service?.auth.signOut().catch(()=>{});
+    }
+    notice('Đã đăng xuất.');
+  });
+
+  const vnd = new Intl.NumberFormat('vi-VN',{style:'currency',currency:'VND',maximumFractionDigits:0});
+  const moneyLimit=1000000000000;
+  const cash = value => vnd.format(value);
+  const kindText = kind => kind==='income'?'Thu':'Chi';
+  const moneyId = () => 'tx-'+Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('');
+
+  function ledgerDay(day, service) {
+    const time = Date.parse(String(day)+'T00:00:00+07:00');
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(time)||localDay(new Date(time).toISOString())!==day||day>localDay()){
+      throw new Error('Ngày giao dịch phải là ngày hợp lệ và không được ở tương lai.');
+    }
+    return service.timestamp.fromMillis(time);
+  }
+
+  function ledgerAmount(value, opening=false) {
+    const amount=Number(value);
+    if(value===null||value===''||!Number.isSafeInteger(amount)||amount>(moneyLimit)||amount<(opening?-moneyLimit:1)){
+      throw new Error('Số tiền phải là số nguyên VND trong giới hạn cho phép.');
+    }
+    return amount;
+  }
+
+  function ledgerText(value,label,max) {
+    const text=String(value??'').trim();
+    if(!text||text.length>max)throw new Error('Kiểm tra trường '+label+'.');
+    return text;
+  }
+
+  function renderFund() {
+    if(accessMode!=='admin'){showAccessLogin('admin');return;}
+    void runShared(async service=>{
+      const current=await organizerUser(service);
+      if(!current)return ()=>{rememberAccess('guest');navAccess('fund');showAccessLogin('admin');};
+      const opening=service.fund.doc('opening');
+      const [initial, history]=await Promise.all([opening.get({source:'server'}),
+        service.fundEntries.get({source:'server'})]);
+      return ()=>drawFund(service,current.uid,initial.data(),history.docs.map(row=>({id:row.id,...row.data()})).sort((a,b)=>b.day.toMillis()-a.day.toMillis()||b.at.toMillis()-a.at.toMillis()));
+    });
+  }
+
+  function drawFund(service,uid,opening,entries) {
+    const headingText=heading('Quỹ quân đoàn','Sổ thu chi dành cho Admin.',link('Tổng quan','#home','alt'));
+    if(!opening){
+      view.innerHTML=headingText+card('Số dư đầu kỳ','<form id="opening-fund">'+fields(
+        input('Ngày đầu kỳ','day',localDay(),'required max="'+localDay()+'"','date')+
+        input('Số dư đầu kỳ (VND)','amount','','required min="-1000000000000" max="1000000000000" step="1"','number'))+
+        actions(btn('Chốt số dư đầu kỳ'))+'</form>','Chốt số dư đầu kỳ trước khi ghi thu hoặc chi.');
+      q('#opening-fund').addEventListener('submit',async event=>{
+        event.preventDefault();
+        const form=event.currentTarget, button=form.querySelector('button'), data=new FormData(form);
+        try{
+          const value=ledgerAmount(data.get('amount'),true), day=ledgerDay(data.get('day'),service);
+          button.disabled=true;
+          if(!await confirmAction('Chốt số dư đầu kỳ?',cash(value)+' sẽ dùng làm số dư ban đầu của sổ quỹ.','Xác nhận số dư'))return;
+          await service.fund.doc('opening').set({amount:value,day,by:uid,at:service.value.serverTimestamp()});
+          route();notice('Đã chốt số dư đầu kỳ.');
+        }catch(error){notice(error.message,true);}
+        finally{if(button.isConnected)button.disabled=false;}
+      });
+      return;
+    }
+    const totals=entries.reduce((sum,row)=>{
+      sum[row.kind]+=row.amount;
+      return sum;
+    },{income:0,expense:0});
+    const balance=opening.amount+totals.income-totals.expense;
+    const adjusted=new Set(entries.filter(row=>row.reverses).map(row=>row.reverses));
+    const minDay=localDay(opening.day.toDate().toISOString());
+    const dateAttrs='required min="'+minDay+'" max="'+localDay()+'"';
+    const rows=entries.map(row=>[
+      escape(date(row.day.toDate().toISOString())),escape(kindText(row.kind)),escape(row.category),
+      escape(row.party),escape(row.note),'<strong class="points">'+escape(cash(row.amount))+'</strong>',
+      row.reverses?badge('Bút toán đảo'):adjusted.has(row.id)?badge('Đã điều chỉnh'):
+        btn('Điều chỉnh','type="button" data-fund-reverse="'+escape(row.id)+'"','alt small')
+    ]);
+    view.innerHTML=headingText+'<div class="stack"><div class="metrics">'+
+      tile('Tồn quỹ',cash(balance),true)+tile('Số dư đầu kỳ',cash(opening.amount))+
+      tile('Tổng thu',cash(totals.income))+tile('Tổng chi',cash(totals.expense))+'</div>'+
+      card('Ghi khoản thu hoặc chi','<form id="fund-entry">'+fields(
+        select('Loại giao dịch','kind',opt('income','Thu')+opt('expense','Chi'))+
+        input('Ngày giao dịch','day',localDay(),dateAttrs,'date')+
+        input('Số tiền (VND)','amount','','required min="1" max="1000000000000" step="1"','number')+
+        input('Danh mục','category','','required maxlength="80"')+
+        input('Người nộp hoặc nhận','party','','required maxlength="120"')+
+        input('Nội dung','note','','required maxlength="500"'))+actions(btn('Ghi giao dịch'))+'</form>',
+        'Số dư đầu kỳ chốt ngày '+date(opening.day.toDate().toISOString())+'.')+
+      '<div id="fund-adjust" hidden></div>'+
+      card('Lịch sử thu chi',table(['Ngày','Loại','Danh mục','Người nộp hoặc nhận','Nội dung','Số tiền','Trạng thái'],
+      rows,'Chưa có giao dịch.'))+'</div>';
+    const persist=async (form,id,builder)=>{
+      const button=form.querySelector('button');
+      button.disabled=true;
+      try{
+        const item=builder(new FormData(form));
+        await service.fundEntries.doc(id).set({...item,by:uid,at:service.value.serverTimestamp()});
+        route();notice(item.reverses?'Đã ghi bút toán điều chỉnh.':'Đã ghi giao dịch.');
+      }catch(error){
+        if(form.isConnected)notice(error.code==='permission-denied' ?
+          'Chưa ghi được giao dịch. Kiểm tra quyền Admin hoặc xem giao dịch này đã được ghi hay chưa.' : error.message,true);
+      }finally{if(button.isConnected)button.disabled=false;}
+    };
+    const entry=q('#fund-entry'), id=moneyId();
+    entry.addEventListener('submit',event=>{
+      event.preventDefault();
+      void persist(entry,id,data=>({
+        kind:data.get('kind'),amount:ledgerAmount(data.get('amount')),day:ledgerDay(data.get('day'),service),
+        category:ledgerText(data.get('category'),'Danh mục',80),party:ledgerText(data.get('party'),'Người nộp hoặc nhận',120),
+        note:ledgerText(data.get('note'),'Nội dung',500),reverses:null
+      }));
+    });
+    const adjust=q('#fund-adjust');
+    qa('[data-fund-reverse]').forEach(button=>button.addEventListener('click',()=>{
+      const original=entries.find(row=>row.id===button.dataset.fundReverse);
+      adjust.hidden=false;
+      const start=localDay(original.day.toDate().toISOString());
+      adjust.innerHTML=card('Điều chỉnh giao dịch','<form id="reverse-entry">'+fields(
+        input('Ngày điều chỉnh','day',localDay(),'required min="'+start+'" max="'+localDay()+'"','date')+
+        input('Lý do','note','','required maxlength="500"'))+
+        actions(btn('Ghi bút toán đảo')+btn('Đóng','type="button" id="close-adjust"','alt'))+'</form>',
+        kindText(original.kind)+' · '+cash(original.amount)+'. Bút toán đảo được ghi riêng để giữ lịch sử.');
+      q('#close-adjust').addEventListener('click',()=>{adjust.hidden=true;});
+      const form=q('#reverse-entry');
+      form.addEventListener('submit',event=>{
+        event.preventDefault();
+        void persist(form,'rev-'+original.id,data=>({
+          kind:original.kind==='income'?'expense':'income',amount:original.amount,day:ledgerDay(data.get('day'),service),
+          category:'Điều chỉnh',party:original.party,note:ledgerText(data.get('note'),'Lý do',500),reverses:original.id
+        }));
+      });
+      adjust.scrollIntoView({block:'nearest'});
+    }));
+  }
+
   function route() {
     const route = location.hash.slice(1) || 'home';
     const page = route.startsWith('member/') ? 'members' : (route.startsWith('event/') || route.startsWith('join') || route.startsWith('organizer')) ? 'events' : route;
@@ -1905,7 +2160,13 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       if (item.dataset.view === page) item.setAttribute('aria-current', 'page');
       else item.removeAttribute('aria-current');
     }
+    navAccess(route);
     if (!route.startsWith('member/')) { draft = null; clearScan(); }
+    if (route === 'login') { showAccessLogin(); return; }
+    if (route === 'fund') { renderFund(); return; }
+    const publicEvent = route === 'join' || route.startsWith('join/');
+    if (!publicEvent && accessMode === 'guest') { showAccessLogin(route.startsWith('organizer') ? 'admin' : 'member'); return; }
+    if (!publicEvent && accessMode === 'member') { memberHome(); return; }
     if (route.startsWith('member/')) profile(route.slice('member/'.length));
     else if (route.startsWith('event/')) eventDetail(route.slice('event/'.length));
     else if (route === 'join') renderSharedList();
@@ -1929,8 +2190,9 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
   window.addEventListener('hashchange', () => { notice(); route(); window.scrollTo(0,0); });
   q('#storage-state').textContent = storageAvailable ? 'Lưu trên thiết bị' : 'Chỉ giữ trong phiên';
   route();
+  restoreAccess();
   if (startupMessage) notice(startupMessage, true);
-  else if (firstVisit && /^https?:$/.test(location.protocol) && ['', '#home'].includes(location.hash)) {
+  else if (firstVisit && offlineUse && /^https?:$/.test(location.protocol) && ['', '#home'].includes(location.hash)) {
     void syncFirebase(true);
   }
 })();
