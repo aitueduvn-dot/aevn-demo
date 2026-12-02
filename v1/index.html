@@ -869,6 +869,8 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     if (error.name === 'SecurityError') storageAvailable = false;
   }
 
+  const localEventDrafts = state.events;
+
   function save(next) {
     D.validate(next);
     try {
@@ -921,7 +923,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
   const status = member => isLate(member) ? badge(Number.isFinite(age(member)) ? age(member) + ' ngày trước' : 'Chưa cập nhật', 'late') : badge('Đã cập nhật', 'ready');
   const person = (member, subtitle) => '<div class="person"><span class="avatar" aria-hidden="true">' +
     escape([...member.name.trim()][0]?.toUpperCase() || '•') + '</span><span><strong>' + escape(member.name) +
-    '</strong><small>' + escape(subtitle) + '</small></span></div>';
+    '</strong><small>' + escape(subtitle) + (member.active===false?' · Ngừng hoạt động':'') + '</small></span></div>';
 
   const firebaseUrl = 'https://data-aevn-default-rtdb.firebaseio.com';
   let fetchingFirebase = false;
@@ -1009,29 +1011,31 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
   }
 
   function home() {
-    const roster = entries().sort(byHighest);
+    const roster = entries().filter(({member})=>member.active!==false).sort(byHighest);
+    const scored=roster.filter(({member,availability})=>offlineUse||member.updatedAt&&availability.complete);
     const stale = roster.filter(row => isLate(row.member)).sort((a, b) => {
       if (!a.member.updatedAt) return b.member.updatedAt ? -1 : 0;
       if (!b.member.updatedAt) return 1;
       return Date.parse(a.member.updatedAt) - Date.parse(b.member.updatedAt);
     });
-    const sum = roster.reduce((total, row) => total + row.result.total, 0);
+    const sum = scored.reduce((total, row) => total + row.result.total, 0);
     view.innerHTML = '<div class="stack"><section class="card hero">' +
       '<h1>⚔️ AEVN – <span class="title-accent">QUẢN LÝ QUÂN ĐOÀN</span> ⚔️</h1>' +
       '<p>Quản lý hồ sơ, cập nhật chiến lực và xếp hạng thành viên Đại Chiến Tam Quốc.</p>' +
       '<div class="row">' + link('Thêm thành viên', '#member/new') + link('Xem xếp hạng', '#rank', 'alt') + '</div></section>' +
       '<section class="metrics" aria-label="Số liệu quân đoàn">' + tile('Tổng thành viên', amount(roster.length), true) +
       tile('Đã cập nhật trong kỳ', amount(roster.length - stale.length)) + tile('Tổng điểm', amount(sum)) +
-      tile('Điểm trung bình', amount(roster.length ? sum / roster.length : 0)) + '</section>' +
+      tile('Điểm trung bình', scored.length ? amount(sum / scored.length) : '—') + '</section>' +
+      (!offlineUse?'<p class="muted">'+scored.length+'/'+roster.length+' hồ sơ đủ chỉ số để tính điểm tổng hợp.</p>':'') +
       (state.migration || state.firebase ? '<div class="hint">Có ' + amount(roster.filter(row => row.member.legacy).length) +
         ' hồ sơ từ Firebase. Điểm V1 được tính từ lỗ bảo vật và chỉ số quân bị đã nhập. Điểm cũ nằm trong hồ sơ để đối chiếu.</div>' : '') +
       (!roster.length ? card('Bắt đầu', actions(firebaseControls() + link('Nhập JSON hoặc dùng hồ sơ mẫu', '#settings', 'alt')),
         'Firebase công khai cung cấp tên trong game, ID và điểm cũ.') : '') +
       '<div class="columns">' +
-      card('Top 5 chiến lực', roster.length ? '<div class="list">' + roster.slice(0, 5).map((row, i) =>
+      card('Top 5 chiến lực', scored.length ? '<div class="list">' + scored.slice(0, 5).map((row, i) =>
         '<a class="list-item" href="' + memberHref(row.member.id) + '">' +
         person(row.member, 'Hạng ' + (i + 1) + ' · ' + classText(row.member)) +
-        '<strong class="points">' + amount(row.result.total) + '</strong></a>').join('') + '</div>' : empty('Chưa có bảng xếp hạng.')) +
+        '<strong class="points">' + amount(row.result.total) + '</strong></a>').join('') + '</div>' : empty('Chưa có hồ sơ đủ chỉ số để xếp hạng.')) +
       card('Cần cập nhật', stale.length ? '<div class="list">' + stale.map(({member}) =>
         '<a class="list-item" href="' + memberHref(member.id) + '">' + person(member, 'ID ' + member.id) + status(member) + '</a>').join('') +
         '</div>' : empty('Không có hồ sơ quá hạn.'), 'Quá ' + state.rules.staleDays + ' ngày hoặc chưa có ngày cập nhật.') +
@@ -1082,7 +1086,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     return '<div class="fields event-fields">' + input('Tên sự kiện', 'name', event?.name, 'required maxlength="120"') +
       input('Bắt đầu (giờ Việt Nam)', 'startsAt', localTime(event?.startsAt), 'required', 'datetime-local') +
       input('Hạn đăng ký (giờ Việt Nam)', 'deadline', localTime(event?.deadline), '', 'datetime-local') +
-      input('Số chỗ tối đa', 'capacity', event?.capacity, 'min="1" max="100000" step="1" placeholder="Không giới hạn"', 'number') + '</div>' +
+      input('Số chỗ tối đa', 'capacity', event?.capacity, 'min="1" max="'+(offlineUse?100000:1000)+'" step="1" placeholder="Không giới hạn"', 'number') + '</div>' +
       '<label class="field actions">Nội dung hoặc yêu cầu tham gia<textarea name="description" rows="3" maxlength="600">' +
       escape(event?.description || '') + '</textarea></label>';
   }
@@ -1117,7 +1121,8 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       if(demo){ db.useEmulator('127.0.0.1',8080); auth.useEmulator('http://127.0.0.1:9099',{disableWarnings:true}); }
       const ref=db.collection('aevnV1Shared').doc('v1');
       return {db,auth,events:ref.collection('events'),signups:ref.collection('signups'),
-        owners:ref.collection('owners'),members:ref.collection('members'),fund:ref.collection('fund'),fundEntries:ref.collection('fundEntries'),value:firebase.firestore.FieldValue,
+        owners:ref.collection('owners'),profiles:ref.collection('profiles'),settings:ref.collection('settings'),
+        directory:ref.collection('directory'),editors:ref.collection('editors'),receipts:ref.collection('receipts'),appOptions:demo?{...eventConfig,projectId:'demo-aevn'}:eventConfig,fund:ref.collection('fund'),fundEntries:ref.collection('fundEntries'),value:firebase.firestore.FieldValue,
         timestamp:firebase.firestore.Timestamp};
     })().catch(error=>{eventConnection=null;throw error;});
     return eventConnection;
@@ -1129,25 +1134,26 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
   const onlineEvent=snapshot=>({ id:snapshot.id,...snapshot.data() });
   const stampText=stamp=>date(stamp?.toDate()?.toISOString(),true);
   function onlineStatus(event) {
+    if(event.published===false)return 'draft';
     if(!event.open)return 'closed';
     if(event.deadline.toMillis()<=Date.now())return 'expired';
     if(event.capacity!==null&&event.count>=event.capacity)return 'full';
     return 'open';
   }
-  const onlineBadge=event=>badge(eventLabels[onlineStatus(event)],onlineStatus(event)==='open'?'ready':'late');
+  const onlineBadge=event=>badge(event.archived?'Lưu trữ':event.published===false?'Nháp':eventLabels[onlineStatus(event)],onlineStatus(event)==='open'?'ready':'late');
 
-  async function runShared(make) {
+  async function runShared(make,title='Sự kiện chung') {
     const current=location.hash;
     const latest=++sharedViewRun;
-    view.innerHTML=heading('Sự kiện chung')+card('',empty('Đang kết nối Firebase…'));
+    view.innerHTML=heading(title)+card('',empty('Đang kết nối Firebase…'));
     const active=()=>current===location.hash && latest===sharedViewRun;
     try {
       const service=await sharedAccess();
       const result=await make(service);
       if(active())result();
     } catch(error) {
-      if(active())view.innerHTML=heading('Sự kiện chung')+
-        card('Chưa tải được sự kiện',empty(error.message)+actions(btn('Thử lại','id="retry-shared"','alt')));
+      if(active())view.innerHTML=heading(title)+
+        card('Chưa tải được dữ liệu',empty(error.message)+actions(btn('Thử lại','id="retry-shared"','alt')));
       if(active())q('#retry-shared')?.addEventListener('click',route);
     }
   }
@@ -1155,16 +1161,16 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
   let sharedViewRun=0;
   function renderSharedList() {
     void runShared(async service=>{
-      const results=await service.events.orderBy('startsAt','desc').limit(60).get({source:'server'});
-      const list=results.docs.filter(item=>eventIdValid(item.id)).map(onlineEvent);
+      const results=await service.events.where('published','==',true).get({source:'server'});
+      const list=results.docs.filter(item=>eventIdValid(item.id)).map(onlineEvent).sort((a,b)=>b.startsAt.toMillis()-a.startsAt.toMillis());
       return ()=>{
-        view.innerHTML=heading('Đăng ký sự kiện','Chọn một sự kiện chung, sau đó nhập ID game của anh.',
-          link('Sự kiện của tôi','#events','alt'))+
+        view.innerHTML=heading('Đăng ký sự kiện',signedMember?'Chọn sự kiện để xem lịch và đăng ký.':'Chọn một sự kiện chung, sau đó nhập ID game của anh.',
+          (signedMember?link('Hồ sơ của tôi','#home','alt'):''))+
           card('Sự kiện của quân đoàn',list.length?'<div class="list">'+list.map(event=>
             '<a class="list-item" href="'+joinHref(event.id)+'"><div><strong>'+escape(event.name)+'</strong><br><small>'+
             escape(stampText(event.startsAt))+' · '+event.count+' lượt</small></div>'+onlineBadge(event)+'</a>').join('')+'</div>':
             empty('Chưa có sự kiện chung được công bố.'))+
-          actions(link('Quản lý sự kiện chung',organizerHref(),'alt'));
+          (accessMode==='admin'?actions(link('Quản lý sự kiện chung',organizerHref(),'alt')):'');
       };
     });
   }
@@ -1173,19 +1179,21 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     if(!eventIdValid(id)){view.innerHTML=heading('Không tìm thấy sự kiện')+link('Các sự kiện chung',sharedRoute,'alt');return;}
     void runShared(async service=>{
       const ref=service.events.doc(id);
-      const snapshot=await ref.get({source:'server'});
-      if(!snapshot.exists) return ()=>{view.innerHTML=heading('Không tìm thấy sự kiện')+link('Các sự kiện chung',sharedRoute,'alt');};
+      const snapshot=await ref.get({source:'server'}).catch(error=>{if(error.code==='permission-denied')return null;throw error;});
+      if(!snapshot?.exists) return ()=>{view.innerHTML=heading('Không tìm thấy sự kiện')+link('Các sự kiện chung',sharedRoute,'alt');};
       const event=onlineEvent(snapshot);
       const status=onlineStatus(event);
+      const savedReceipt=signedMember?stored(receiptKey(id,signedMember.id)):null;
+      const receipt=savedReceipt&&memberVerified?(await service.receipts.doc(savedReceipt).get({source:'server'}).catch(()=>null))?.data():null;
       return ()=>{
         view.innerHTML=heading(event.name,'Đăng ký tham gia bằng ID game của chính anh.',link('Các sự kiện chung',sharedRoute,'alt'))+
           '<div class="stack">'+card('',onlineBadge(event)+
             '<p class="muted actions">Bắt đầu · '+escape(stampText(event.startsAt))+'</p>'+
             '<p class="muted">Hạn đăng ký · '+escape(stampText(event.deadline))+'</p>'+
-            '<p class="muted">Đã đăng ký · '+event.count+(event.capacity===null?'':'/'+event.capacity)+'</p>'+
+            '<p id="joined-count" class="muted">Đã đăng ký · '+event.count+(event.capacity===null?'':'/'+event.capacity)+'</p>'+
             (event.description?'<p class="actions event-notes">'+escape(event.description)+'</p>':''))+
-          card('Tự đăng ký',status==='open'?'<form id="self-register">'+input('ID game','gameId',signedMember?.id || '', 'required inputmode="numeric" pattern="[0-9]{1,24}" maxlength="24"'+(signedMember?' readonly':''))+
-            actions(btn('Xác nhận đăng ký'))+'</form>':empty(eventLabels[status]+'. Hiện không thể đăng ký.'))+'</div>';
+          card('Tự đăng ký',savedReceipt==='local'?'<p class="hint">Đã đăng ký từ trình duyệt này.</p>':receipt?.status==='registered'?'<p class="hint">Đã đăng ký · ID '+escape(receipt.gameId)+'</p>':(receipt?.status==='canceled'?'<p class="hint warn">Ban tổ chức đã hủy lượt trước.</p>':'')+(status==='open'?'<form id="self-register">'+input('ID game','gameId',signedMember?.id || '', 'required inputmode="numeric" pattern="[0-9]{1,24}" maxlength="24"'+(signedMember?' readonly':''))+
+            actions(btn('Xác nhận đăng ký'))+'</form>':empty((eventLabels[status]||'Sự kiện chưa công bố')+'. Hiện không thể đăng ký.')))+'</div>';
         q('#self-register')?.addEventListener('submit',async e=>{
           e.preventDefault();
           const form=e.currentTarget;
@@ -1194,12 +1202,16 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
           const submit=form.querySelector('button');
           submit.disabled=true;
           try {
+            const receipt=receiptId();
             const batch=service.db.batch();
             batch.update(ref,{count:service.value.increment(1)});
             batch.update(service.signups.doc(id),'lastId',gameId,
-              new firebase.firestore.FieldPath('entries',gameId),{at:service.value.serverTimestamp()});
+              new firebase.firestore.FieldPath('entries',gameId),{at:service.value.serverTimestamp(),...(memberVerified?{receipt}:{})});
+            if(memberVerified)batch.set(service.receipts.doc(receipt),{eventId:id,gameId,status:'registered',at:service.value.serverTimestamp()});
             await batch.commit();
+            rememberValue(receiptKey(id,gameId),memberVerified?receipt:'local');
             if(form.isConnected){
+              q('#joined-count').textContent='Đã đăng ký · '+(event.count+1)+(event.capacity===null?'':'/'+event.capacity);
               form.outerHTML='<p class="hint" role="status">Đăng ký thành công · ID '+escape(gameId)+'. Lượt đăng ký đã được lưu cho ban tổ chức.</p>';
             }
           } catch(error) {
@@ -1221,119 +1233,157 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
 
   function renderOrganizerLogin() { showAccessLogin('admin'); }
 
-  async function freshSharedRoster(service) {
-    const roster=await getFirebaseRoster();
-    const fresh=D.mergePublicFirebase(D.baseState(),roster).next.members;
-    const known=new Set(fresh.map(member=>member.id));
-    const previous=await service.members.get({source:'server'});
-    const batch=service.db.batch();
-    if(fresh.length+previous.size>500) throw new Error('Danh sách quá lớn để cập nhật trong một lượt.');
-    for(const member of fresh) batch.set(service.members.doc(member.id),{name:member.name});
-    for(const row of previous.docs) if(!known.has(row.id)) batch.delete(row.ref);
-    await batch.commit();
+  const receiptKey=(eventId,gameId)=>'aevn-event-receipt:'+eventId+':'+gameId;
+  const receiptId=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),byte=>byte.toString(16).padStart(2,'0')).join('');
+
+  function sharedEventForm(event) {
+    const editable=event?{...event,startsAt:event.startsAt.toDate().toISOString(),deadline:event.deadline.toDate().toISOString()}:null;
+    return '<form id="event-editor">'+eventFields(editable)+actions(btn(event?'Lưu thay đổi':'Tạo bản nháp'))+'</form>';
   }
 
-  async function publishEvent(service,local) {
-    if(!local||!eventIdValid(local.id))throw new Error('Tạo sự kiện trong V1 trước khi công bố.');
-    if(local.capacity!==null&&local.capacity>1000)throw new Error('Sự kiện chung hỗ trợ tối đa 1000 chỗ.');
-    if(Date.parse(local.deadline||local.startsAt)<=Date.now())throw new Error('Sửa hạn đăng ký trước khi công bố.');
-    await freshSharedRoster(service);
+  function bindSharedEvent(service,event) {
+    q('#event-editor').onsubmit=async e=>{
+      e.preventDefault();
+      const form=e.currentTarget, data=new FormData(form), button=form.querySelector('button');
+      button.disabled=true;
+      try{
+        const name=String(data.get('name')).trim(), startsAt=eventTime(data.get('startsAt'));
+        const deadline=eventTime(data.get('deadline'))||startsAt;
+        const capacity=data.get('capacity')?Number(data.get('capacity')):null;
+        if(!name||!startsAt||Date.parse(deadline)>Date.parse(startsAt)) throw new Error('Nhập tên và thời gian hợp lệ. Hạn đăng ký phải trước hoặc bằng giờ bắt đầu.');
+        if(capacity!==null&&(!Number.isInteger(capacity)||capacity<1||capacity>1000))throw new Error('Số chỗ phải từ 1 đến 1000.');
+        const id=event?.id||'evt-'+receiptId().slice(0,24);
+        const ref=service.events.doc(id);
+        const attrs={name,description:String(data.get('description')).trim(),startsAt:service.timestamp.fromDate(new Date(startsAt)),deadline:service.timestamp.fromDate(new Date(deadline)),capacity};
+        if(event){
+          await service.db.runTransaction(async tx=>{
+            const current=(await tx.get(ref)).data();
+            if(!current)throw new Error('Sự kiện không còn tồn tại.');
+            if(capacity!==null&&current.count>capacity)throw new Error('Số chỗ không thể ít hơn số lượt đã đăng ký.');
+            if(['name','description','capacity','published','open'].some(key=>current[key]!==event[key])||
+              !current.startsAt.isEqual(event.startsAt)||!current.deadline.isEqual(event.deadline))throw new Error('Sự kiện đã được sửa ở nơi khác. Mở lại trước khi lưu.');
+            tx.update(ref,attrs);
+          });
+        }else{
+          const batch=service.db.batch();
+          batch.set(ref,{...attrs,published:false,open:false,count:0,createdAt:service.value.serverTimestamp()});
+          batch.set(service.signups.doc(id),{lastId:'',entries:{}});
+          await batch.commit();
+        }
+        go(organizerHref(id));notice(event?'Đã lưu thay đổi trên Firebase.':'Đã tạo bản nháp trên Firebase.');
+      }catch(error){notice(error.message,true);}
+      finally{button.disabled=false;}
+    };
+  }
+
+  async function importEventDraft(service,local) {
     const ref=service.events.doc(local.id);
-    const attrs={name:local.name,description:local.description,startsAt:service.timestamp.fromDate(new Date(local.startsAt)),
-      deadline:service.timestamp.fromDate(new Date(local.deadline||local.startsAt)),capacity:local.capacity,open:local.open};
-    await service.db.runTransaction(async transaction=>{
-      const snapshot=await transaction.get(ref);
-      if(snapshot.exists){
-        const count=snapshot.data().count;
-        if(local.capacity!==null&&count>local.capacity)throw new Error('Số chỗ không thể ít hơn số lượt đăng ký.');
-        transaction.update(ref,attrs);
-      }else{
-        transaction.set(ref,{...attrs,count:0,createdAt:service.value.serverTimestamp()});
-        transaction.set(service.signups.doc(local.id),{lastId:'',entries:{}});
-      }
+    const entries=Object.fromEntries(local.registrations.map(({memberId,at})=>[memberId,{at:service.timestamp.fromDate(new Date(at))}]));
+    const count=Object.keys(entries).length;
+    const capacity=local.capacity===null?null:Math.min(local.capacity,1000);
+    if(count>1000||capacity!==null&&count>capacity)throw new Error('Bản cũ vượt giới hạn số lượt đăng ký dùng chung.');
+    await service.db.runTransaction(async tx=>{
+      if((await tx.get(ref)).exists)return;
+      tx.set(ref,{name:local.name,description:local.description,startsAt:service.timestamp.fromDate(new Date(local.startsAt)),
+        deadline:service.timestamp.fromDate(new Date(local.deadline||local.startsAt)),capacity,open:false,published:false,count,
+        createdAt:service.timestamp.fromDate(new Date(local.createdAt))});
+      tx.set(service.signups.doc(local.id),{lastId:'',entries});
     });
-  }
-
-  function signOutButton(service) {
-    q('#organizer-signout')?.addEventListener('click',()=>q('#access-out').click());
+    go(organizerHref(local.id));notice('Đã mở bản sự kiện dùng chung.');
   }
 
   function organizerIndex(service,list) {
-    const local=state.events.map(event=>'<a class="list-item" href="'+organizerHref(event.id)+'">'+
-      escape(event.name)+'<small>'+escape(date(event.startsAt,true))+'</small></a>').join('');
-    view.innerHTML=heading('Quản lý sự kiện chung','Chọn sự kiện đã tạo trong V1 để công bố.',
-      btn('Đăng xuất','id="organizer-signout"','alt'))+'<div class="stack">'+
-      card('Sự kiện đã công bố',list.length?'<div class="list">'+list.map(event=>
-        '<a class="list-item" href="'+organizerHref(event.id)+'">'+escape(event.name)+onlineBadge(event)+'</a>').join('')+'</div>':
-        empty('Chưa công bố sự kiện nào.'))+
-      card('Sự kiện trên thiết bị',local?'<div class="list">'+local+'</div>':empty('Tạo sự kiện trên thiết bị để bắt đầu.'),
-        'Có thể công bố thông tin sự kiện để thành viên tự đăng ký.')+
-      actions(link('Tạo sự kiện','#event/new'))+'</div>';
-    signOutButton(service);
+    const known=new Set(list.map(event=>event.id));
+    const old=localEventDrafts.filter(event=>!known.has(event.id));
+    view.innerHTML=heading('Sự kiện','Tạo, công bố và quản lý đăng ký của quân đoàn.',link('Tạo sự kiện','#event/new'))+
+      '<div class="stack">'+card('Lịch sự kiện',list.length?'<div class="list">'+list.map(event=>
+        '<a class="list-item" href="'+organizerHref(event.id)+'"><div><strong>'+escape(event.name)+'</strong><br><small>'+
+        escape(stampText(event.startsAt))+' · '+event.count+' lượt</small></div>'+onlineBadge(event)+'</a>').join('')+'</div>':
+        empty('Chưa có sự kiện.'))+
+      (old.length?card('Bản nháp cũ trên thiết bị',old.map(event=>'<div class="list-item">'+escape(event.name)+
+        btn('Nhập bản nháp','type="button" data-import-event="'+event.id+'"','alt small')+'</div>').join('')):'')+'</div>';
+    for(const button of qa('[data-import-event]',view))button.onclick=async()=>{
+      button.disabled=true;
+      try{await importEventDraft(service,old.find(event=>event.id===button.dataset.importEvent));}
+      catch(error){notice(error.message,true);}
+      finally{button.disabled=false;}
+    };
   }
 
   function organizerDetail(service,id,event,signups,names) {
-    const local=state.events.find(row=>row.id===id);
-    const url=new URL('https://aitueduvn-dot.github.io/aevn-demo/v1/');
+    const back=link('Danh sách sự kiện','#events','alt');
+    if(!event){view.innerHTML=heading('Không tìm thấy sự kiện','',back);return;}
+    const url=new URL(location.pathname,location.origin);
     url.hash=joinHref(id);
     const rows=Object.entries(signups).sort(([,a],[,b])=>a.at.toMillis()-b.at.toMillis()).map(([memberId,entry])=>
       [escape(names[memberId]||memberId),escape(memberId),escape(stampText(entry.at)),
-        btn('Hủy lượt','type="button" data-shared-cancel="'+escape(memberId)+'"','alt small')]);
-    view.innerHTML=heading(event?.name||local?.name||'Sự kiện chung','Dành cho ban tổ chức.',
-      link('Quản lý sự kiện chung',organizerHref(),'alt'))+'<div class="stack">'+
-      (local ? card(event?'Cập nhật từ sự kiện trên thiết bị':'Công bố cho thành viên',
-        btn(event?'Cập nhật thông tin đã công bố':'Công bố và lấy link','id="publish-shared"'),
-        'Tên, lịch, nội dung và số chỗ được cập nhật từ V1. Lượt đăng ký online được quản lý ở danh sách dùng chung.'):'')+
-      (event?card('Link thành viên tự đăng ký',input('Link đăng ký','join-url',url.href,'readonly id="online-link"')+
-        actions(btn('Sao chép link','id="copy-join"','alt')+link('Mở trang đăng ký',joinHref(id),'alt')+
-        btn(event.open?'Đóng đăng ký':'Mở đăng ký','id="toggle-shared"','alt')))+
-        card('Danh sách đăng ký dùng chung',table(['Thành viên','ID game','Lúc đăng ký','Thao tác'],rows,'Chưa có lượt đăng ký.')):'')+
-      '</div>';
-    q('#publish-shared')?.addEventListener('click',async e=>{
-      const button=e.currentTarget;button.disabled=true;
-      try{await publishEvent(service,local);route();notice('Đã lưu sự kiện chung. Sao chép link để gửi thành viên.');}
-      catch(error){notice(error.message,true);}
-      finally{if(button.isConnected)button.disabled=false;}
-    });
+        event.archived?'':btn('Hủy lượt','type="button" data-shared-cancel="'+escape(memberId)+'"','alt small')]);
+    view.innerHTML=heading(event.name,'',back)+'<div class="stack">'+
+      card('Trạng thái',onlineBadge(event)+(event.archived?'<p class="muted actions">'+escape(event.description)+'</p>':actions(event.published===false?
+        btn('Công bố và mở đăng ký','id="toggle-shared"'):
+        btn(event.open?'Đóng đăng ký':'Mở đăng ký','id="toggle-shared"','alt')+link('Mở trang đăng ký',joinHref(id),'alt'))+
+        (event.published===false?'':input('Link đăng ký','join-url',url.href,'readonly id="online-link"')+
+          actions(btn('Sao chép link','id="copy-join"','alt')))))+
+      (event.archived?'':card('Thông tin sự kiện',sharedEventForm(event),'Nếu bỏ trống hạn đăng ký, chương trình nhận đăng ký đến giờ bắt đầu.'))+
+      card('Danh sách đăng ký · '+rows.length,table(['Thành viên','ID game','Lúc đăng ký','Thao tác'],rows,'Chưa có lượt đăng ký.'))+'</div>';
+    if(event.archived)return;
+    bindSharedEvent(service,event);
     q('#copy-join')?.addEventListener('click',async()=>{
       try{await navigator.clipboard.writeText(url.href);notice('Đã sao chép link đăng ký.');}
       catch{q('#online-link').select();notice('Link đã được chọn để anh sao chép.');}
     });
-    q('#toggle-shared')?.addEventListener('click',async()=>{
-      if(!event.open&&event.deadline.toMillis()<=Date.now()){notice('Sự kiện đã hết hạn. Cập nhật hạn đăng ký trước khi mở lại.',true);return;}
-      try{await service.events.doc(id).update({open:!event.open});route();notice(event.open?'Đã đóng đăng ký.':'Đã mở đăng ký.');}
-      catch(error){notice(error.message,true);}
-    });
-    qa('[data-shared-cancel]').forEach(button=>button.addEventListener('click',async()=>{
-      if(!await confirmAction('Hủy lượt đăng ký?','Lượt này sẽ được bỏ khỏi danh sách chung.','Hủy lượt đăng ký'))return;
-      const ref=service.signups.doc(id), memberId=button.dataset.sharedCancel;
+    q('#toggle-shared').onclick=async e=>{
+      const button=e.currentTarget;
+      button.disabled=true;
       try{
-        await service.db.runTransaction(async transaction=>{
-          const doc=await transaction.get(ref);
-          if(!doc.exists||!Object.hasOwn(doc.data().entries,memberId))return;
-          transaction.update(ref,new firebase.firestore.FieldPath('entries',memberId),service.value.delete());
-          transaction.update(service.events.doc(id),{count:service.value.increment(-1)});
+        await service.db.runTransaction(async tx=>{
+          const ref=service.events.doc(id), current=(await tx.get(ref)).data();
+          if(current.open!==event.open||current.published!==event.published)throw new Error('Trạng thái đã đổi. Mở lại sự kiện để xem.');
+          if(!current.open&&current.deadline.toMillis()<=Date.now())throw new Error('Cập nhật hạn đăng ký trước khi mở.');
+          tx.update(ref,{published:true,open:!current.open});
+        });
+        route();notice(event.open?'Đã đóng đăng ký.':'Đã mở đăng ký cho thành viên.');
+      }catch(error){notice(error.message,true);}
+      finally{button.disabled=false;}
+    };
+    for(const button of qa('[data-shared-cancel]',view))button.onclick=async()=>{
+      if(!await confirmAction('Hủy lượt đăng ký?','Số chỗ còn lại sẽ được cập nhật cho thành viên.','Hủy lượt'))return;
+      button.disabled=true;
+      try{
+        const ref=service.signups.doc(id), memberId=button.dataset.sharedCancel;
+        await service.db.runTransaction(async tx=>{
+          const snapshot=await tx.get(ref), entry=snapshot.data()?.entries?.[memberId];
+          if(!entry)throw new Error('Lượt đăng ký đã bị hủy.');
+          tx.update(ref,new firebase.firestore.FieldPath('entries',memberId),service.value.delete());
+          tx.update(service.events.doc(id),{count:service.value.increment(-1)});
+          if(entry.receipt)tx.update(service.receipts.doc(entry.receipt),{status:'canceled'});
         });
         route();notice('Đã hủy lượt đăng ký.');
       }catch(error){notice(error.message,true);}
-    }));
+      finally{button.disabled=false;}
+    };
   }
 
   function renderOrganizer(id) {
-    if(id&&!eventIdValid(id)){view.innerHTML=heading('Không tìm thấy sự kiện')+link('Sự kiện','#events','alt');return;}
     void runShared(async service=>{
-      const user=await organizerUser(service);
-      if(!user)return ()=>renderOrganizerLogin(service);
+      if(!await organizerUser(service))return ()=>renderOrganizerLogin();
+      if(id==='new')return ()=>{
+        view.innerHTML=heading('Tạo sự kiện','',link('Danh sách sự kiện','#events','alt'))+
+          card('Thông tin sự kiện',sharedEventForm(null),'Nếu bỏ trống hạn đăng ký, chương trình nhận đăng ký đến giờ bắt đầu.');
+        bindSharedEvent(service,null);
+      };
       if(!id){
-        const results=await service.events.orderBy('startsAt','desc').limit(60).get({source:'server'});
+        const results=await service.events.orderBy('startsAt','desc').get({source:'server'});
         return ()=>organizerIndex(service,results.docs.filter(row=>eventIdValid(row.id)).map(onlineEvent));
       }
+      if(!eventIdValid(id))return ()=>organizerDetail(service,id,null,{},{});
       const [event,signups,roster]=await Promise.all([service.events.doc(id).get({source:'server'}),
-        service.signups.doc(id).get({source:'server'}),service.members.get({source:'server'})]);
+        service.signups.doc(id).get({source:'server'}),service.profiles.get({source:'server'})]);
       const names=Object.fromEntries(roster.docs.map(doc=>[doc.id,doc.data().name]));
       return ()=>organizerDetail(service,id,event.exists?onlineEvent(event):null,signups.data()?.entries||{},names);
     });
   }
+
 
   function eventList() {
     const items = [...state.events].sort((a,b) => Date.parse(b.startsAt)-Date.parse(a.startsAt));
@@ -1455,11 +1505,12 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       '<div class="stack">' + card('', fields(select('Hệ chính', 'filter', classOptions('', 'Tất cả các hệ') + opt('unknown', 'Chưa rõ hệ')) +
         select('Sắp xếp theo', 'order', opt('total', 'Tổng điểm') + opt('rare', 'Quý hiếm') + opt('special', 'Đặc biệt') +
           opt('army', 'Quân bị') + opt('date', 'Ngày cập nhật')))) +
-      card('Bảng xếp hạng', '<div id="ranking"></div>') + '</div>';
+      card('Bảng xếp hạng', '<div id="ranking"></div>',offlineUse?'':'Xếp hạng hồ sơ đã xác nhận và đủ chỉ số. Xem hồ sơ tạm tính trong mục Thành viên.') + '</div>';
     const filter = q('select[name=filter]', view), order = q('select[name=order]', view);
     const render = () => {
       const classId = filter.value, key = order.value;
-      const roster = entries().filter(({member}) => !classId || (classId === 'unknown' ? !member.classId : member.classId === classId))
+      const roster = entries().filter(({member,availability}) => member.active!==false&&
+        (offlineUse||member.updatedAt&&availability.complete)&&(!classId || (classId === 'unknown' ? !member.classId : member.classId === classId)))
         .sort((a, b) => key === 'date'
           ? (Date.parse(b.member.updatedAt || 0) || 0) - (Date.parse(a.member.updatedAt || 0) || 0) || byHighest(a, b)
           : b.result[key] - a.result[key] || byHighest(a, b));
@@ -1560,7 +1611,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
   function profileFields() {
     const locked = personalEditing ? ' readonly' : '';
     return fields(input('Tên nhân vật', 'name', draft.name, 'required maxlength="100"'+locked) +
-      input('ID game', 'id', draft.id, 'required inputmode="numeric" pattern="[0-9]{1,24}" maxlength="24"'+locked) +
+      input('ID game', 'id', draft.id, 'required inputmode="numeric" pattern="[0-9]{1,24}" maxlength="24"'+(!offlineUse&&originalId?' readonly':locked)) +
       input('Level', 'level', draft.level, 'min="1" max="999" step="1"' + (draft.legacy ? '' : ' required'), 'number') +
       select('Hệ chính', 'classId', classOptions(draft.classId), draft.legacy ? '' : 'required') +
       input('Ngày cập nhật', 'updatedAt', localDay(draft.updatedAt), 'required max="' + localDay() + '"', 'date'));
@@ -1581,12 +1632,14 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     clearScan();
     originalId = existing?.id ?? null;
     draft = existing ? D.clone(existing) : D.emptyMember();
+    editingConfigRevision=configurationRevision;
     const headingName = existing ? existing.name : 'Thêm thành viên';
     view.innerHTML = heading(headingName, existing ? 'ID ' + existing.id + ' · ' + classText(existing) : 'Nhập tay hoặc dùng ảnh chụp game.',
       personal ? link('Về hồ sơ', '#home', 'alt') : link('Thành viên', '#members', 'alt')) +
       '<div class="stack"><section class="card row split"><div><p class="muted">Tổng điểm V1</p>' +
       '<div id="profile-score" class="points-big" aria-live="polite"></div></div><div id="profile-coverage"></div></section>' +
-      (personal ? '<div class="hint">Quân bị, bảo vật và lịch sử cập nhật ở đây được lưu trên trình duyệt này theo ID game.</div>' : '') +
+      (personal ? '<div class="hint">Sau khi chốt cập nhật, chỉ số và điểm sẽ được lưu trực tiếp lên Firebase.'+
+        (savedDeviceProfile(id)?actions(btn('Xem bản lưu trên thiết bị','type="button" id="load-device-profile"','alt')):'')+'</div>' : '') +
       legacyMarkup(draft) + card('Thông tin nhân vật', '<form id="profile-fields">' + profileFields() + '</form>') +
       '<div id="member-photos">' + card(personal ? 'Cập nhật từ ảnh' : 'Nhập ảnh game', '<label class="field">Chọn ảnh hồ sơ, bảo vật hoặc quân bị' +
         '<input id="scan-files" type="file" accept="image/*" multiple></label><div id="scan-previews" class="scan-preview"></div>' +
@@ -1597,8 +1650,22 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
         'Chạm các lỗ tròn để điều chỉnh. Vị trí đã kích hoạt sáng xanh lá.') +
       card('Quân bị', '<p id="army-points" class="points"></p><form class="actions" id="military-fields">' + militaryMarkup() + '</form>') +
       card('', '<div class="row split">' + btn('Chốt cập nhật', 'type="button" id="save-member"') +
-        (existing && !personal ? btn('Xóa thành viên', 'type="button" id="delete-member"', 'bad') : '') + '</div>') +
-      card('Lịch sử điểm', historyMarkup(draft)) + '</div>';
+        (existing && !personal ? btn(offlineUse?'Xóa thành viên':existing.active===false?'Kích hoạt lại':'Ngừng hoạt động', 'type="button" id="delete-member"', 'bad') : '') + '</div>') +
+      card('Lịch sử điểm', historyMarkup(draft)) +
+      (!personal&&!offlineUse&&existing?.active?card('Mã cập nhật thành viên',btn('Cấp hoặc đổi mã','type="button" id="issue-code"','alt')+
+        '<div id="issued-code" class="actions" hidden></div>','Gửi mã riêng cho chủ ID game. Đổi mã sẽ khóa quyền sửa của mã cũ.'):'')+'</div>';
+    q('#issue-code')?.addEventListener('click',async event=>{
+      const button=event.currentTarget;
+      if(!await confirmAction('Cấp mã cập nhật?', 'Nếu hồ sơ đã có mã, thao tác này sẽ thay mã cũ.', 'Cấp mã'))return;
+      button.disabled=true;
+      try{
+        const code=await issueMemberCode(existing), output=q('#issued-code');
+        if(!output)return;
+        output.innerHTML=input('Mã cập nhật','editor-code',code,'readonly');output.hidden=false;
+        output.querySelector('input').select();notice('Đã tạo mã. Sao chép và gửi riêng cho thành viên.');
+      }catch(error){notice(error.message,true);}
+      finally{button.disabled=false;}
+    });
     q('#military-fields').addEventListener('input', event => {
       const field = event.target;
       if (!D.militaryKeys.includes(field.name)) return;
@@ -1627,11 +1694,30 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       else delete draft.holes[id];
       refreshGroup(key, '[data-item="' + id + '"] ' + (socket ? '[data-socket="' + socket + '"]' : '[data-zero]'));
     });
+    q('#load-device-profile')?.addEventListener('click',async()=>{
+      const previous=savedDeviceProfile(id);
+      if(!previous)return;
+      if(!await confirmAction('Xem bản lưu trên thiết bị?','Các giá trị cũ sẽ được điền vào biểu mẫu để đối chiếu. Hồ sơ trên Firebase sẽ cập nhật khi anh chốt lại các chỉ số.','Điền giá trị'))return;
+      for(const key of ['level','classId','updatedAt']) if(previous[key]!=null)draft[key]=previous[key];
+      Object.assign(draft.military,previous.military);
+      Object.assign(draft.holes,previous.holes);
+      q('#profile-fields').innerHTML=profileFields();
+      q('#military-fields').innerHTML=militaryMarkup();
+      for(const key of D.groupKeys)refreshGroup(key);
+      profileHeader();notice('Đã điền dữ liệu cũ. Đối chiếu chỉ số trước khi gửi cho Admin.');
+    });
     q('#save-member').addEventListener('click', () => commitProfile(false));
     for (const form of [q('#profile-fields'), q('#military-fields')]) {
       form.addEventListener('submit', event => { event.preventDefault(); commitProfile(false); });
     }
     q('#delete-member')?.addEventListener('click', async () => {
+      if(!offlineUse){
+        const active=existing.active===false;
+        if(!await confirmAction(active?'Kích hoạt thành viên?':'Ngừng hoạt động?','Hồ sơ và lịch sử điểm được giữ trên Firebase.',active?'Kích hoạt':'Ngừng hoạt động'))return;
+        try{await saveSharedProfile(existing,active);go('#members');notice(active?'Đã kích hoạt thành viên.':'Đã ngừng hoạt động.');}
+        catch(error){notice(error.message,true);}
+        return;
+      }
       if (!await confirmAction('Xóa thành viên?', 'Hồ sơ và lịch sử điểm của ' + existing.name + ' sẽ bị xóa trên thiết bị này.', 'Tiếp tục xóa')) return;
       if (!await confirmAction('Xác nhận lần 2', 'Thao tác này sẽ xóa vĩnh viễn hồ sơ trên thiết bị. Anh có thể khôi phục từ bản sao lưu JSON.', 'Xóa hồ sơ')) return;
       const next = D.clone(state);
@@ -1667,20 +1753,32 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     return next;
   }
 
-  function commitProfile(fromImage) {
+  let committingProfile=false;
+  async function commitProfile(fromImage) {
+    if(committingProfile)return false;
+    committingProfile=true;
+    const submit=q('#save-member');
+    if(submit)submit.disabled=true;
     try {
       if (pending && !fromImage) throw new Error('Hãy chốt hoặc hủy phiếu đối chiếu ảnh trước khi lưu hồ sơ.');
       const nextMember = readManual();
       if (!nextMember) return false;
       const total = D.score(nextMember, state).total;
+      if(personalEditing){
+        if(!memberVerified)throw new Error('Cần mã cập nhật thành viên.');
+        if(draft.rev!==rosterRevision.get(nextMember.id)||editingConfigRevision!==configurationRevision)throw new Error('Hồ sơ hoặc công thức vừa đổi. Mở lại hồ sơ trước khi lưu.');
+        nextMember.history.push({at:D.stamp(),total,reason:fromImage?'Nhập từ ảnh đã xác nhận':'Cập nhật thủ công',ruleVersion:configurationRevision});
+        await saveSharedProfile(nextMember,true,true);
+        go('#profile');notice('Đã chốt cập nhật trên Firebase · '+amount(total)+' điểm.');return true;
+      }
       nextMember.history.push({ at: nextMember.updatedAt, total, reason: fromImage ? 'Nhập từ ảnh đã xác nhận' : 'Cập nhật thủ công' });
       nextMember.history.sort((a,b) => Date.parse(a.at) - Date.parse(b.at));
-      if (personalEditing) {
-        const persisted=savePersonal(nextMember);
-        go('#profile');
-        notice(persisted ? 'Đã lưu hồ sơ trên thiết bị · '+amount(total)+' điểm.' :
-          'Đã lưu trong phiên này · '+amount(total)+' điểm. Trình duyệt đang chặn lưu sau khi đóng trang.',!persisted);
-        return true;
+      if(!offlineUse){
+        if(editingConfigRevision!==configurationRevision||draft.rev!==rosterRevision.get(nextMember.id))throw new Error('Hồ sơ hoặc công thức vừa đổi. Mở lại hồ sơ trước khi lưu.');
+        const change=nextMember.history.findLast(row=>row.at===nextMember.updatedAt);
+        if(change)change.ruleVersion=configurationRevision;
+        await saveSharedProfile(nextMember,nextMember.active!==false);
+        go(memberHref(nextMember.id));notice('Đã cập nhật hồ sơ dùng chung · '+amount(total)+' điểm.');return true;
       }
       const next = D.clone(state);
       const index = next.members.findIndex(member => member.id === originalId);
@@ -1702,7 +1800,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     } catch (error) {
       notice(error.message, true);
       return false;
-    }
+    } finally {committingProfile=false;if(submit)submit.disabled=false;}
   }
 
   function setupImagePanel() {
@@ -1848,21 +1946,23 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
   }
 
   function settings() {
+    const configAtOpen=configurationRevision;
     view.innerHTML = heading('Cài đặt', 'Quản lý công thức, danh mục và sao lưu JSON.') + '<div class="stack">' +
-      card('Danh sách Firebase', firebaseControls(),
-        'Nhập tên trong game, ID game và điểm cũ trực tiếp. Các mục đã sửa trên thiết bị được giữ lại. Dùng Nhập JSON để nạp bản chuyển đổi có chỉ số quân bị.') +
+      (offlineUse?card('Danh sách Firebase', firebaseControls(),
+        'Nhập tên trong game, ID game và điểm cũ trực tiếp. Các mục đã sửa trên thiết bị được giữ lại. Dùng Nhập JSON để nạp bản chuyển đổi có chỉ số quân bị.'):'') +
       card('Sao lưu dữ liệu', '<div class="row">' + btn('Xuất JSON', 'type="button" id="export"') +
         btn('Nạp hai hồ sơ mẫu', 'type="button" id="demo"', 'alt') + '</div>' +
         '<form id="import" class="actions"><label class="field">Tệp sao lưu AEVN V1 hoặc bản xuất thành viên Firebase' +
         '<input required name="backup" type="file" accept=".json,application/json"></label>' +
         actions(btn('Nhập JSON', '', 'alt')) + '</form>',
-        'Dữ liệu V1 được lưu riêng trên thiết bị. Giữ bản JSON để chuyển hoặc khôi phục khi cần.') +
+        offlineUse?'Dữ liệu V1 được lưu trên thiết bị. Giữ bản JSON để chuyển hoặc khôi phục khi cần.':'Xuất hồ sơ, công thức, sự kiện, lượt đăng ký và quỹ từ Firebase. Chỉ Admin truy cập tệp này.') +
       settingCard() + card('Danh mục bảo vật', '<form id="catalog-form"></form><div id="catalog-list" class="actions"></div>',
         state.catalog.length + ' bảo vật đang dùng trong công thức.') + '</div>';
 
-    q('#rules').addEventListener('submit', event => {
+    q('#rules').addEventListener('submit', async event => {
       event.preventDefault();
       try {
+        if(!offlineUse&&configAtOpen!==configurationRevision)throw new Error('Cấu hình vừa đổi. Mở lại Cài đặt.');
         const values = Object.fromEntries(new FormData(event.currentTarget));
         const next = D.clone(state);
         next.rules.staleDays = Number(values.staleDays);
@@ -1874,13 +1974,14 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
           next.rules.military[key].divisor = Number(values[key + '-divisor']);
           next.rules.military[key].points = Number(values[key + '-points']);
         }
-        addFormulaHistory(next, 'Đổi công thức');
-        save(next);
+        if(offlineUse){addFormulaHistory(next, 'Đổi công thức');save(next);}
+        else await saveSharedConfig(next);
         afterSave('Đã tính lại điểm cho ' + next.members.length + ' thành viên.');
       } catch (error) { notice(error.message, true); }
     });
 
     q('#export').addEventListener('click', () => {
+      if(!offlineUse){void exportShared().catch(error=>notice(error.message,true));return;}
       const url = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2) + '\n'], { type: 'application/json' }));
       Object.assign(document.createElement('a'), { href: url, download: 'aevn-v1-' + localDay() + '.json' }).click();
       setTimeout(() => URL.revokeObjectURL(url), 2000);
@@ -1906,18 +2007,21 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
         await applyBackup(next, 'Đã nhập dữ liệu');
       } catch (error) { notice('Không nhập được JSON. ' + error.message, true); }
     });
+    if(!offlineUse){q('#demo').hidden=true;q('#import').hidden=true;}
     drawCatalog();
   }
 
   function drawCatalog(edit = null) {
+    const configAtOpen=configurationRevision;
     const form = q('#catalog-form');
     const list = q('#catalog-list');
     form.innerHTML = fields(input('Tên bảo vật', 'name', edit?.name, 'required maxlength="100"') +
       select('Nhóm bảo vật', 'group', D.groupKeys.map(key => opt(key, D.groups[key].label, edit?.group === key)).join(''))) +
       actions(btn(edit ? 'Lưu bảo vật' : 'Thêm bảo vật') + (edit ? btn('Hủy sửa', 'type="button" id="cancel-catalog"', 'alt') : ''));
-    form.onsubmit = event => {
+    form.onsubmit = async event => {
       event.preventDefault();
       try {
+        if(!offlineUse&&configAtOpen!==configurationRevision)throw new Error('Danh mục vừa đổi. Mở lại Cài đặt.');
         const data = new FormData(form);
         const name = data.get('name').trim(), group = data.get('group');
         if (!D.normalize(name)) throw new Error('Tên bảo vật không hợp lệ.');
@@ -1930,8 +2034,8 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
           while (next.catalog.some(item => item.id === id)) id = base + '-' + order++;
           next.catalog.push({ id, name, group });
         }
-        addFormulaHistory(next, 'Đổi danh mục bảo vật');
-        save(next);
+        if(offlineUse){addFormulaHistory(next, 'Đổi danh mục bảo vật');save(next);}
+        else await saveSharedConfig(next);
         drawCatalog();
         afterSave('Đã lưu danh mục bảo vật.');
       } catch (error) { notice(error.message, true); }
@@ -1947,15 +2051,17 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       if (!button) return;
       const item = state.catalog.find(candidate => candidate.id === (button.dataset.edit || button.dataset.remove));
       if (!item) return;
+      if(!offlineUse&&configAtOpen!==configurationRevision){notice('Danh mục vừa đổi. Mở lại Cài đặt.',true);return;}
       if (button.dataset.edit) { drawCatalog(item); q('input[name=name]', form).focus(); return; }
       if (!await confirmAction('Xóa ' + item.name + '?', 'Số lỗ của bảo vật này sẽ được bỏ khỏi hồ sơ thành viên và điểm được tính lại.', 'Xóa bảo vật')) return;
       const next = D.clone(state);
       next.catalog = next.catalog.filter(candidate => candidate.id !== item.id);
       next.members.forEach(member => { delete member.holes[item.id]; });
-      addFormulaHistory(next, 'Xóa bảo vật');
-      save(next);
-      drawCatalog();
-      afterSave('Đã xóa bảo vật và tính lại điểm.');
+      try{
+        if(offlineUse){addFormulaHistory(next, 'Xóa bảo vật');save(next);}
+        else await saveSharedConfig(next);
+        drawCatalog();afterSave('Đã xóa bảo vật và tính lại điểm.');
+      }catch(error){notice(error.message,true);}
     };
   }
 
@@ -1965,12 +2071,14 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     (lanHost || ['localhost','127.0.0.1'].includes(location.hostname)) && !testShared;
   const accessKey = 'aevn-access-v1';
   let accessMode = offlineUse ? 'offline' : 'guest';
-  let signedMember = null, accessVersion = 0;
+  let signedMember = null, memberVerified = false, accessVersion = 0;
 
   function rememberAccess(mode, id = null) {
     accessVersion++;
+    if(mode!=='member'){memberWatch?.();memberWatch=null;}
+    if(mode==='guest')q('#storage-state').textContent='';
     accessMode = mode;
-    if (mode !== 'member') signedMember = null;
+    if (mode !== 'member') {signedMember = null;memberVerified=false;}
     try {
       if (mode === 'guest' || mode === 'offline') sessionStorage.removeItem(accessKey);
       else sessionStorage.setItem(accessKey,JSON.stringify({mode,id}));
@@ -1988,59 +2096,251 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     if (route.startsWith('join') || route.startsWith('organizer')) q('#member-event-nav')?.setAttribute('aria-current','page');
   }
 
-  async function readMemberAccess(id) {
-    if (!D.validId(id)) throw new Error('Nhập ID game bằng số.');
-    const prefix='/players/'+encodeURIComponent(id);
-    const [name,score]=await Promise.all([readFirebase(prefix+'/game_name.json'),readFirebase(prefix+'/total_score.json')]);
-    if (name===null&&score===null) throw new Error('ID game chưa có trong danh sách Firebase.');
-    const number=typeof score==='number'||typeof score==='string'&&score.trim()?Number(String(score).replace(',','.')):null;
-    return D.mergePublicFirebase(D.baseState(),[{id,name,oldScore:number}]).next.members[0];
+  let configurationRevision = 0;
+  let rosterRevision = new Map();
+  let memberWatch;
+  let editingConfigRevision;
+  const sharedHistoryLimit = 200;
+
+  function cleanSharedProfile(id, record, config=state) {
+    const member = { ...D.emptyMember(), ...record, id };
+    const catalogIds = new Set(config.catalog.map(item=>item.id));
+    member.holes = Object.fromEntries(Object.entries(member.holes||{}).filter(([key,value])=>catalogIds.has(key)&&Number.isInteger(value)&&value>=0&&value<=20));
+    if(member.updatedAt&&!Number.isFinite(Date.parse(member.updatedAt)))member.updatedAt=null;
+    member.history = member.history.filter(row=>Number.isFinite(Date.parse(row?.at))&&Number.isFinite(row.total)&&row.total>=0).slice(-sharedHistoryLimit);
+    return D.validate({...D.baseState(),rules:config.rules,catalog:config.catalog,members:[member]}).members[0];
   }
 
-  const deviceProfiles = new Map();
-  const memberProfileKey = id => 'aevn-member-profile-v1:' + id;
-
-  function validateDeviceProfile(record) {
-    return D.validate({schema:1,rules:state.rules,catalog:state.catalog,members:[record],events:[]}).members[0];
+  function sharedProfileDocument(member, active, rev) {
+    const {name,level,classId,updatedAt,holes,military,history,legacy}=member;
+    return {name,level,classId,updatedAt,holes,military,history:history.slice(-sharedHistoryLimit),legacy,active,rev};
   }
 
-  function personalProfile() {
-    const identity = signedMember;
-    const id = identity.id;
-    let saved = deviceProfiles.get(id);
-    if (!saved) {
-      try { saved = JSON.parse(localStorage.getItem(memberProfileKey(id))); } catch {}
-    }
-    if (!saved) return D.clone(identity);
+  function sharedConfig(snapshot) {
+    if(!snapshot.exists) throw new Error('Dữ liệu dùng chung đang được khởi tạo. Vui lòng thử lại.');
+    const {rules,catalog,rev}=snapshot.data();
+    D.validate({...D.baseState(),rules,catalog});
+    return {rules,catalog,rev};
+  }
+
+  async function loadSharedState(mode, id) {
+    const service=await sharedAccess();
+    const [configSnap, roster]=await Promise.all([
+      service.settings.doc('current').get({source:'server'}),
+      mode==='admin'?service.profiles.get({source:'server'}):service.profiles.doc(id).get({source:'server'})
+    ]);
+    const config=sharedConfig(configSnap);
+    if(mode==='member'&&(!roster.exists||!roster.data().active)) throw new Error('ID game chưa có tên hoặc đã ngừng hoạt động.');
+    const docs=mode==='admin'?roster.docs:[roster];
+    configurationRevision=config.rev;
+    rosterRevision=new Map(docs.map(doc=>[doc.id,doc.data().rev]));
+    state={...D.baseState(),events:localEventDrafts,rules:config.rules,catalog:config.catalog,
+      members:docs.map(doc=>cleanSharedProfile(doc.id,doc.data(),config))};
+    q('#storage-state').textContent='Firebase';
+    return mode==='member'?state.members[0]:null;
+  }
+
+  function watchAdmin() {
+    memberWatch?.();
+    let canceled=false;
+    const subscriptions=[];
+    memberWatch=()=>{canceled=true;for(const detach of subscriptions)detach();};
+    const redraw=()=>{
+      if(['','#home','#members','#rank'].includes(location.hash))route();
+    };
+    void sharedAccess().then(service=>{
+      if(canceled)return;
+      subscriptions.push(service.profiles.onSnapshot(snapshot=>{
+        if(accessMode!=='admin'||snapshot.metadata.fromCache)return;
+        if(snapshot.docs.length===rosterRevision.size&&snapshot.docs.every(doc=>rosterRevision.get(doc.id)===doc.data().rev))return;
+        rosterRevision=new Map(snapshot.docs.map(doc=>[doc.id,doc.data().rev]));
+        state.members=snapshot.docs.map(doc=>cleanSharedProfile(doc.id,doc.data()));
+        redraw();
+      },()=>{}));
+      subscriptions.push(service.settings.doc('current').onSnapshot(snapshot=>{
+        if(accessMode!=='admin'||!snapshot.exists||snapshot.metadata.fromCache)return;
+        const config=sharedConfig(snapshot);
+        if(config.rev===configurationRevision)return;
+        configurationRevision=config.rev;
+        state.rules=config.rules;state.catalog=config.catalog;
+        state.members=state.members.map(member=>cleanSharedProfile(member.id,member,config));
+        redraw();
+      },()=>{}));
+    }).catch(()=>{});
+  }
+
+
+  function watchMember(id) {
+    memberWatch?.();
+    let canceled=false;
+    const subscriptions=[];
+    memberWatch=()=>{canceled=true;for(const detach of subscriptions)detach();};
+    void sharedAccess().then(service=>{
+      if(canceled)return;
+      subscriptions.push(service.profiles.doc(id).onSnapshot(snapshot=>{
+        if(snapshot.metadata?.fromCache)return;
+        if(accessMode!=='member'||signedMember?.id!==id)return;
+        if(!snapshot.exists||!snapshot.data().active){
+          rememberAccess('guest');go('#login');notice('Hồ sơ đã ngừng hoạt động.',true);return;
+        }
+        if(snapshot.data().rev===rosterRevision.get(id))return;
+        const refreshed=cleanSharedProfile(id,snapshot.data());
+        signedMember=refreshed;
+        rosterRevision.set(id,snapshot.data().rev);
+        if(location.hash==='#home'||!location.hash) memberHome();
+      },()=>{}));
+      subscriptions.push(service.settings.doc('current').onSnapshot(snapshot=>{
+        if(!snapshot.exists||snapshot.metadata?.fromCache||accessMode!=='member'||signedMember?.id!==id)return;
+        const config=sharedConfig(snapshot);
+        if(config.rev===configurationRevision)return;
+        configurationRevision=config.rev;
+        state.rules=config.rules;
+        state.catalog=config.catalog;
+        signedMember=cleanSharedProfile(id,signedMember,config);
+        if(location.hash==='#home'||!location.hash)memberHome();
+      },()=>{}));
+    }).catch(()=>{});
+  }
+
+  async function saveSharedProfile(member, active=true, byMember=false) {
+    const service=await sharedAccess();
+    const ref=service.profiles.doc(member.id);
+    const expected=rosterRevision.get(member.id), configRev=configurationRevision;
+    await service.db.runTransaction(async tx=>{
+      const [old,config]=await Promise.all([tx.get(ref),tx.get(service.settings.doc('current'))]);
+      if(config.data()?.rev!==configRev)throw new Error('Công thức đã đổi. Tải lại trang trước khi lưu.');
+      if(old.data()?.rev!==expected)throw new Error('Hồ sơ đã thay đổi ở thiết bị khác. Tải lại trước khi lưu.');
+      const record=byMember?{...member,history:[...old.data().history,member.history.at(-1)]}:member;
+      tx.set(ref,sharedProfileDocument(record,active,(expected??0)+1));
+      if(!byMember)tx.set(service.directory.doc(member.id),{name:member.name,oldScore:member.legacy?.oldScore??null,active},{merge:true});
+    });
+    const fresh=await loadSharedState(byMember?'member':'admin',member.id);
+    if(byMember)signedMember=fresh;
+  }
+
+  function stored(key) {try{return localStorage.getItem(key);}catch{return null;}}
+  function rememberValue(key,value) {try{localStorage.setItem(key,value);}catch{}}
+
+  async function unlockMember(id, code) {
+    const service=await sharedAccess();
+    const entry=(await service.directory.doc(id).get({source:'server'})).data();
+    if(!entry?.editLogin)throw new Error('ID này chưa có mã cập nhật. Liên hệ Admin để nhận mã.');
+    await service.auth.setPersistence(firebase.auth.Auth.Persistence.SESSION);
+    await service.auth.signInWithEmailAndPassword(entry.editLogin,code);
     try {
-      return validateDeviceProfile({
-        ...D.emptyMember(),
-        level:saved.level, classId:saved.classId, updatedAt:saved.updatedAt,
-        holes:Object.fromEntries(state.catalog.filter(item=>Object.hasOwn(saved.holes||{},item.id))
-          .map(item=>[item.id,saved.holes[item.id]])),
-        military:saved.military, history:saved.history,
-        id, name:identity.name, legacy:identity.legacy
+      const member=await loadSharedState('member',id);
+      memberVerified=true;
+      signedMember=member;
+      watchMember(id);
+      return member;
+    }catch(error){await service.auth.signOut();throw error;}
+  }
+
+  function showMemberUnlock() {
+    view.innerHTML=heading('Mở hồ sơ chi tiết','Nhập mã cập nhật để lưu trực tiếp vào hồ sơ Firebase.',link('Về hồ sơ','#home','alt'))+
+      card('', '<form id="member-unlock">'+input('Mã cập nhật','code','','required maxlength="64" autocomplete="current-password"','password')+
+        actions(btn('Mở hồ sơ'))+'</form>','ID game '+signedMember.id+' · Chỉ cần nhập mã một lần trong phiên.');
+    q('#member-unlock').onsubmit=async event=>{
+      event.preventDefault();
+      const form=event.currentTarget, button=form.querySelector('button');
+      button.disabled=true;
+      try{
+        await unlockMember(signedMember.id,String(new FormData(form).get('code')).trim());
+        go('#profile/anh');notice('Đã mở quyền cập nhật. Thay đổi sau khi lưu sẽ có hiệu lực ngay.');
+      }catch(error){notice(error.code?.startsWith('auth/')?'Mã cập nhật không đúng hoặc đã được đổi.':error.message,true);}
+      finally{button.disabled=false;}
+    };
+  }
+
+  async function issueMemberCode(member) {
+    const service=await sharedAccess();
+    const code=receiptId();
+    const login='member-'+receiptId()+'@data-aevn.firebaseapp.com';
+    const issuer=firebase.initializeApp(service.appOptions,'aevnIssuer-'+receiptId());
+    const issuerAuth=issuer.auth();
+    if(testShared)issuerAuth.useEmulator('http://127.0.0.1:9099',{disableWarnings:true});
+    let created, linked=false;
+    try{
+      await issuerAuth.setPersistence(firebase.auth.Auth.Persistence.NONE);
+      created=(await issuerAuth.createUserWithEmailAndPassword(login,code)).user;
+      const editor=service.editors.doc(member.id), directory=service.directory.doc(member.id), profile=service.profiles.doc(member.id);
+      await service.db.runTransaction(async tx=>{
+        const current=await tx.get(profile);
+        if(!current.data()?.active)throw new Error('Cần kích hoạt hồ sơ trước khi cấp mã.');
+        tx.set(editor,{uid:created.uid});
+        tx.update(directory,{editLogin:login});
       });
-    } catch {
-      return D.clone(identity);
+      linked=true;
+      return code;
+    }finally{
+      if(created&&!linked)await created.delete().catch(()=>{});
+      await issuer.delete().catch(()=>{});
     }
   }
 
-  function savePersonal(member) {
-    const error='Hồ sơ này chỉ lưu được cho ID đang mở.';
-    if (accessMode!=='member' || !signedMember || member.id!==signedMember.id) throw new Error(error);
-    const current=validateDeviceProfile({...member,id:signedMember.id,name:signedMember.name,legacy:signedMember.legacy});
-    const { level,classId,updatedAt,holes,military,history }=current;
-    const snapshot={level,classId,updatedAt,holes,military,history};
-    deviceProfiles.set(current.id,snapshot);
+
+  async function saveSharedConfig(next) {
+    D.validate(next);
+    const service=await sharedAccess(), ref=service.settings.doc('current');
+    const expected=configurationRevision;
+    await service.db.runTransaction(async tx=>{
+      const old=await tx.get(ref);
+      if(old.data()?.rev!==expected)throw new Error('Công thức đã đổi ở nơi khác. Tải lại trang.');
+      tx.set(ref,{rules:next.rules,catalog:next.catalog,rev:expected+1,
+        updatedAt:service.value.serverTimestamp(),updatedBy:service.auth.currentUser.uid});
+    });
+    await loadSharedState('admin');
+  }
+
+
+  async function exportShared() {
+    const service=await sharedAccess();
+    const read=collection=>collection.get({source:'server'}).then(result=>result.docs.map(doc=>({id:doc.id,...doc.data()})));
+    const [profiles,events,signups,receipts,opening,entries,config]=await Promise.all([
+      read(service.profiles),read(service.events),read(service.signups),read(service.receipts),
+      service.fund.doc('opening').get({source:'server'}).then(doc=>doc.data()??null),read(service.fundEntries),service.settings.doc('current').get({source:'server'})
+    ]);
+    const archive={schema:'aevn-shared-1',exportedAt:D.stamp(),settings:config.data(),profiles,events,signups,receipts,fund:{opening,entries}};
+    const url=URL.createObjectURL(new Blob([JSON.stringify(archive,null,2)],{type:'application/json'}));
+    Object.assign(document.createElement('a'),{href:url,download:'aevn-firebase-'+localDay()+'.json'}).click();
+    setTimeout(()=>URL.revokeObjectURL(url),2000);
+    notice('Đã xuất bản sao lưu Firebase. Tệp gồm hồ sơ, sự kiện và dữ liệu quỹ.');
+  }
+
+
+  async function readMemberAccess(id) {
+    if(!D.validId(id))throw new Error('Nhập ID game bằng số.');
+    const service=await sharedAccess();
+    const directory=await service.directory.doc(id).get({source:'server'});
+    if(!directory.data()?.active)throw new Error('ID game chưa có tên hoặc đã ngừng hoạt động.');
+    const {name,oldScore}=directory.data();
+    const user=await new Promise(resolve=>{const stop=service.auth.onAuthStateChanged(value=>{stop();resolve(value);});});
+    memberVerified=Boolean(user?.email&&directory.data().editLogin===user.email);
+    if(memberVerified){
+      try{return await loadSharedState('member',id);}
+      catch(error){if(error.code!=='permission-denied')throw error;memberVerified=false;}
+    }
+    const config=sharedConfig(await service.settings.doc('current').get({source:'server'}));
+    state={...D.baseState(),rules:config.rules,catalog:config.catalog};
+    configurationRevision=config.rev;
+    q('#storage-state').textContent='Firebase';
+    return {...D.emptyMember(),id,name,legacy:{oldScore,aggregates:{}}};
+  }
+
+  function personalProfile() {return D.clone(signedMember);}
+
+  function savedDeviceProfile(id) {
+    const raw=stored('aevn-member-profile-v1:'+id);
+    if(!raw)return null;
     try {
-      localStorage.setItem(memberProfileKey(current.id),JSON.stringify(snapshot));
-      return true;
-    } catch {return false;}
+      const {level,classId,updatedAt,holes,military}=JSON.parse(raw);
+      return cleanSharedProfile(id,{name:signedMember.name,level,classId,updatedAt,holes,military});
+    }catch{return null;}
   }
 
   function openMemberProfile(focusPhoto) {
     if (!signedMember) {showAccessLogin();return;}
+    if(!memberVerified){showMemberUnlock();return;}
     profile(signedMember.id,true);
     if (focusPhoto) requestAnimationFrame(()=>q('#member-photos')?.scrollIntoView({block:'start'}));
   }
@@ -2053,12 +2353,13 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     view.innerHTML=heading(member.name,'Hồ sơ thành viên · ID '+member.id,link('Đăng ký sự kiện','#join'))+
       '<div class="stack">'+card('Thông tin trong game',
         '<div class="metrics">'+tile('ID game',member.id,true)+tile('Điểm Firebase',
-          Number.isFinite(member.legacy.oldScore)?amount(member.legacy.oldScore):'—')+'</div>',
+          Number.isFinite(member.legacy?.oldScore)?amount(member.legacy.oldScore):'—')+'</div>',
         'Thông tin được lấy từ danh sách công khai của quân đoàn.')+
       card('Hồ sơ chi tiết', '<div class="metrics">'+tile('Điểm V1',local.updatedAt?amount(score):'Chưa nhập',true)+
         tile('Cập nhật gần nhất',date(local.updatedAt))+'</div>'+actions(
           link('Cập nhật từ ảnh','#profile/anh')+link('Xem chi tiết','#profile','alt')),
-        'Xem level, hệ chính, quân bị, bảo vật và lịch sử cập nhật trên thiết bị.')+
+        memberVerified?(D.coverage(local,state).complete?'Hồ sơ đồng bộ với Firebase.':'Điểm tạm tính vì hồ sơ chưa đủ dữ liệu.'):
+        'Dùng mã cập nhật của thành viên để xem chi tiết và lưu trực tiếp vào Firebase.')+
       card('Sự kiện chung',link('Xem và đăng ký sự kiện','#join','alt'),
         'Mở lịch sự kiện để chọn chương trình đang nhận đăng ký.')+'</div>';
   }
@@ -2096,19 +2397,17 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
           const allowed=(await service.owners.doc(result.user.uid).get({source:'server'})).exists;
           if(!allowed){await service.auth.signOut();throw new Error('Tài khoản chưa được cấp quyền Admin.');}
           if(!form.isConnected){await service.auth.signOut();return;}
-          rememberAccess('admin');
-          if(original.startsWith('#organizer')||original==='#fund')route();
+          await loadSharedState('admin');
+          rememberAccess('admin');watchAdmin();
+          if(original.startsWith('#organizer')||original==='#fund'||original==='#events'||original.startsWith('#event/'))route();
           else go('#home');
           notice();
         }else{
           const member=await readMemberAccess(String(data.get('gameId')).trim());
-          if(eventConnection){
-            const service=await eventConnection.catch(()=>null);
-            if(service?.auth.currentUser)await service.auth.signOut();
-          }
           if(!form.isConnected)return;
           signedMember=member;
           rememberAccess('member',member.id);
+          if(memberVerified)watchMember(member.id);
           go('#home');
           notice();
         }
@@ -2129,22 +2428,25 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
         if(accessVersion!==attempt)return;
         signedMember=member;
         rememberAccess('member',member.id);
+        if(memberVerified)watchMember(member.id);
         route();
       }).catch(()=>{if(accessVersion===attempt)rememberAccess('guest');});
     }else if(selected?.mode==='admin'){
-      void sharedAccess().then(service=>organizerUser(service)).then(user=>{
+      void sharedAccess().then(service=>organizerUser(service)).then(async user=>{
+        if(!user){if(accessVersion===attempt)rememberAccess('guest');return;}
+        await loadSharedState('admin');
         if(accessVersion!==attempt)return;
-        if(user){rememberAccess('admin');route();}
+        if(user){rememberAccess('admin');watchAdmin();route();}
         else rememberAccess('guest');
       }).catch(()=>{if(accessVersion===attempt)rememberAccess('guest');});
     }
   }
 
   q('#access-out').addEventListener('click',async()=>{
-    const admin=accessMode==='admin';
+    const loggedIn=accessMode==='admin'||Boolean(eventConnection);
     rememberAccess(offlineUse?'offline':'guest');
     go('#login');
-    if(admin){
+    if(loggedIn){
       const service=await sharedAccess().catch(()=>null);
       await service?.auth.signOut().catch(()=>{});
     }
@@ -2303,11 +2605,11 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       return;
     }
     if (route.startsWith('member/')) profile(route.slice('member/'.length));
-    else if (route.startsWith('event/')) eventDetail(route.slice('event/'.length));
+    else if (route.startsWith('event/')) offlineUse?eventDetail(route.slice(6)):renderOrganizer(route.slice(6));
     else if (route === 'join') renderSharedList();
     else if (route.startsWith('join/')) renderJoin(route.slice(5));
     else if (route === 'organizer' || route.startsWith('organizer/')) renderOrganizer(route === 'organizer' ? '' : route.slice(10));
-    else if (page === 'events') eventList();
+    else if (page === 'events') offlineUse?eventList():renderOrganizer('');
     else if (page === 'members') members();
     else if (page === 'rank') rankings();
     else if (page === 'settings') settings();
@@ -2323,7 +2625,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
   }
 
   window.addEventListener('hashchange', () => { notice(); route(); window.scrollTo(0,0); });
-  q('#storage-state').textContent = storageAvailable ? 'Lưu trên thiết bị' : 'Chỉ giữ trong phiên';
+  q('#storage-state').textContent = offlineUse ? (storageAvailable?'Lưu trên thiết bị':'Chỉ giữ trong phiên') : '';
   route();
   restoreAccess();
   if (startupMessage) notice(startupMessage, true);
