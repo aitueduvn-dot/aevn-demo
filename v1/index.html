@@ -1616,11 +1616,12 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     filter.addEventListener('change', render); order.addEventListener('change', render); render();
   }
 
-  function confirmAction(title, text, yes) {
+  function confirmAction(title, text, yes, primary=false) {
     const dialog = q('#confirm-dialog');
     q('#confirm-title').textContent = title;
     q('#confirm-text').textContent = text;
     q('#confirm-ok').textContent = yes;
+    q('#confirm-ok').classList.toggle('bad',!primary);
     dialog.returnValue = 'cancel';
     dialog.showModal();
     return new Promise(resolve => dialog.addEventListener('close', () => resolve(dialog.returnValue === 'yes'), { once: true }));
@@ -1720,7 +1721,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
         '<input id="scan-files" type="file" accept="image/*" multiple></label><div id="scan-previews" class="scan-preview"></div>' +
         actions(btn('Đọc ảnh', 'type="button" id="scan" disabled') + '<span id="scan-status" class="muted" role="status"></span>') +
         '<div id="scan-report" class="actions" hidden></div><div id="scan-review" class="actions" hidden></div>',
-        preview?'Chọn ảnh để đọc và đối chiếu. Mã cập nhật chỉ cần khi lưu vào Firebase.':'Chọn ảnh và đợi trang tự đọc. Sau đó đối chiếu kết quả trước khi bấm Chốt cập nhật.') + '</div>' ;
+        preview?'Chọn ảnh để đọc và đối chiếu các chỉ số.':'Chọn ảnh và đợi trang tự đọc. Sau đó đối chiếu kết quả trước khi bấm Chốt cập nhật.') + '</div>' ;
   }
 
   function profile(id, personal = false) {
@@ -1850,6 +1851,10 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     return next;
   }
 
+  function confirmProfileUpdate() {
+    return confirmAction('Xác nhận cập nhật','Anh có muốn lưu các thay đổi vào hồ sơ?', 'OK', true);
+  }
+
   let committingProfile=false;
   async function commitProfile(fromImage) {
     if(committingProfile)return false;
@@ -1859,7 +1864,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     try {
       if (pending && !fromImage) throw new Error('Hãy chốt hoặc hủy phiếu đối chiếu ảnh trước khi lưu hồ sơ.');
       const nextMember = readManual();
-      if (!nextMember) return false;
+      if (!nextMember || !fromImage && !await confirmProfileUpdate()) return false;
       const total = D.reportScore(nextMember, state).total;
       if(personalEditing){
         if(!memberVerified)throw new Error('Cần mã cập nhật thành viên.');
@@ -2000,12 +2005,14 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       box.addEventListener('change', () => { form.elements['value-' + index].disabled = !box.checked; });
     });
     q('#cancel-review').addEventListener('click', () => { pending = null; panel.hidden = true; });
-    form.addEventListener('submit', event => {
+    form.addEventListener('submit', async event => {
       event.preventDefault();
+      if(committingProfile||q('#confirm-dialog').open)return;
       const selected = pending.map((item,index) => [item,form.elements['value-' + index],form.elements['use-' + index].checked])
         .filter(([, , checked]) => checked);
       if (!selected.length) { notice('Chọn ít nhất một mục để chốt.', true); return; }
-      if(q('#photo-unlock')){
+      if(!await confirmProfileUpdate()||!form.isConnected)return;
+      if(q('#photo-save-access')){
         savePhotoPreview(selected.map(([item,field])=>({item,value:field.value})));
         return;
       }
@@ -2327,7 +2334,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     const service=await sharedAccess();
     const entry=(await service.directory.doc(id).get({source:'server'})).data();
     if(!entry?.editLogin)throw new Error('ID này chưa có mã cập nhật. Liên hệ Admin để nhận mã.');
-    await service.auth.setPersistence(firebase.auth.Auth.Persistence.SESSION);
+    await service.auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
     await service.auth.signInWithEmailAndPassword(entry.editLogin,code);
     try {
       const member=await loadSharedState('member',id);
@@ -2341,7 +2348,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
   function showMemberUnlock() {
     view.innerHTML=heading('Mở hồ sơ chi tiết','Nhập mã cập nhật để lưu trực tiếp vào hồ sơ Firebase.',link('Về hồ sơ','#home','alt'))+
       card('', '<form id="member-unlock">'+input('Mã cập nhật','code','','required maxlength="64" autocomplete="current-password"','password')+
-        actions(btn('Mở hồ sơ'))+'</form>','ID game '+signedMember.id+' · Chỉ cần nhập mã một lần trong phiên.');
+        actions(btn('Mở hồ sơ'))+'</form>','ID game '+signedMember.id+' · Trình duyệt ghi nhớ quyền lưu đến khi anh đăng xuất.');
     q('#member-unlock').onsubmit=async event=>{
       event.preventDefault();
       const form=event.currentTarget, button=form.querySelector('button');
@@ -2440,8 +2447,8 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     }catch{return null;}
   }
 
-  async function persistPhotoPreview(changes, code) {
-    const member=memberVerified?signedMember:await unlockMember(signedMember.id,code);
+  async function persistPhotoPreview(changes) {
+    const member=signedMember;
     const next=D.clone(member);
     for(const {item,value} of changes){
       if(item.kind==='profile')next[item.key]=item.key==='level'?Number(value):value;
@@ -2462,40 +2469,24 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     return total;
   }
 
-  function savePhotoPreview(changes) {
-    const dialog=q('#photo-unlock'), form=q('form',dialog), button=q('button[type=submit]',form);
-    const errorLabel=q('#photo-unlock-error');
-    const submit=async(code)=>{
-      if(committingProfile)return;
-      committingProfile=true;
-      button.disabled=true;
-      q('button[type=button]',form).disabled=true;
-      errorLabel.textContent='';
-      try{
-        const total=await persistPhotoPreview(changes,code);
-        if(dialog.open)dialog.close();
-        go('#profile');
-        notice('Đã chốt cập nhật trên Firebase · '+amount(total)+' điểm.');
-      }catch(error){
-        const message=error.code?.startsWith('auth/')?'Mã cập nhật không đúng hoặc đã được đổi.':error.message;
-        if(dialog.open)errorLabel.textContent=message;
-        else notice(message,true);
-      }finally{
-        committingProfile=false;
-        button.disabled=false;
-        q('button[type=button]',form).disabled=false;
-      }
-    };
-    if(memberVerified){void submit('');return;}
-    form.reset();
-    form.onsubmit=event=>{
-      event.preventDefault();
-      void submit(String(new FormData(form).get('code')).trim());
-    };
-    q('button[type=button]',form).onclick=()=>dialog.close();
-    dialog.oncancel=event=>{if(committingProfile)event.preventDefault();};
-    errorLabel.textContent='';
-    dialog.showModal();
+  async function savePhotoPreview(changes) {
+    if(!memberVerified){
+      notice('Kết quả ảnh vẫn còn. Bật quyền lưu Firebase bên dưới để chốt cập nhật.',true);
+      const access=q('#photo-save-access');
+      access.open=true;
+      access.scrollIntoView({block:'nearest'});
+      return;
+    }
+    if(committingProfile)return;
+    committingProfile=true;
+    const submit=q('#image-corrections button[type=submit]');
+    submit.disabled=true;
+    try{
+      const total=await persistPhotoPreview(changes);
+      go('#profile');
+      notice('Đã chốt cập nhật trên Firebase · '+amount(total)+' điểm.');
+    }catch(error){notice(error.message,true);}
+    finally{committingProfile=false;submit.disabled=false;}
   }
 
   function openPhotoPreview() {
@@ -2504,11 +2495,31 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     draft=D.clone(signedMember);
     view.innerHTML=heading('Cập nhật từ ảnh','Hồ sơ '+signedMember.name+' · ID '+signedMember.id,link('Về hồ sơ','#home','alt'))+
       photoPanel(true,true)+
-      '<dialog id="photo-unlock" aria-labelledby="photo-unlock-title"><form><h2 id="photo-unlock-title">Xác nhận lưu vào Firebase</h2>'+
-      '<p class="muted actions">Nhập mã cập nhật riêng để lưu các mục anh đã chọn.</p>'+
+      '<details id="photo-save-access" class="group actions"><summary><span class="title">Bật quyền lưu Firebase</span></summary>'+
+      '<form id="photo-access-form" class="group-body actions">'+
+      '<p class="muted">Xác thực một lần trên thiết bị này để các lần cập nhật chỉ cần bấm OK.</p>'+
       '<div class="actions">'+input('Mã cập nhật','code','','required maxlength="64" autocomplete="current-password"','password')+'</div>'+
-      '<p id="photo-unlock-error" role="alert"></p>'+actions(btn('Xác thực và lưu','type="submit"')+
-        btn('Quay lại ảnh','type="button"','alt'))+'</form></dialog>';
+      '<p id="photo-access-error" role="alert"></p>'+actions(btn('Bật quyền lưu','type="submit"'))+'</form></details>';
+    const form=q('#photo-access-form');
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      if(committingProfile)return;
+      const button=form.querySelector('button');
+      const errorLabel=q('#photo-access-error');
+      const id=signedMember.id;
+      committingProfile=true;
+      button.disabled=true;
+      errorLabel.textContent='';
+      try{
+        await unlockMember(id,String(new FormData(form).get('code')).trim());
+        if(!form.isConnected)return;
+        form.reset();
+        q('#photo-save-access').hidden=true;
+        notice('Đã bật quyền lưu. Anh có thể chốt các mục đã chọn bằng nút OK.');
+      }catch(error){
+        if(form.isConnected)errorLabel.textContent=error.code?.startsWith('auth/')?'Mã cập nhật không đúng hoặc đã được đổi.':error.message;
+      }finally{committingProfile=false;button.disabled=false;}
+    };
     setupImagePanel();
   }
 
