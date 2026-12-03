@@ -140,7 +140,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     return { missingTreasures, missingMilitary, complete: !missingTreasures && !missingMilitary };
   }
 
-  function reportScore(member, state) {
+  function reportScore(member, state, savingUpdate = false) {
     const result = score(member, state);
     const available = coverage(member, state);
     for (const key of groupKeys) {
@@ -152,7 +152,10 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     result.rare = round(result.rare + result.rareTimed);
     result.special = round(result.special + result.specialTimed);
     result.calculated = round(result.rare + result.special + result.army);
-    result.fromFirebase = !available.complete && finite(member.legacy?.oldScore, 0, Number.MAX_SAFE_INTEGER);
+    const hasSavedUpdate = savingUpdate || member.history.some(row =>
+      ['Nhập từ ảnh đã xác nhận', 'Cập nhật thủ công'].includes(row.reason));
+    result.fromFirebase = !hasSavedUpdate && !available.complete && finite(member.legacy?.oldScore, 0, Number.MAX_SAFE_INTEGER);
+    result.rankable = hasSavedUpdate || result.fromFirebase || Boolean(member.updatedAt && available.complete);
     result.total = result.fromFirebase ? member.legacy.oldScore : result.calculated;
     return result;
   }
@@ -1030,7 +1033,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
 
   function home() {
     const roster = entries().filter(({member})=>member.active!==false).sort(byHighest);
-    const scored=roster.filter(({member,result,availability})=>offlineUse||result.fromFirebase||member.updatedAt&&availability.complete);
+    const scored=roster.filter(({result})=>offlineUse||result.rankable);
     const stale = roster.filter(row => isLate(row.member)).sort((a, b) => {
       if (!a.member.updatedAt) return b.member.updatedAt ? -1 : 0;
       if (!b.member.updatedAt) return 1;
@@ -1044,9 +1047,9 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       '<section class="metrics" aria-label="Số liệu quân đoàn">' + tile('Tổng thành viên', amount(roster.length), true) +
       tile('Đã cập nhật trong kỳ', amount(roster.length - stale.length)) + tile('Tổng điểm', amount(sum)) +
       tile('Điểm trung bình', scored.length ? amount(sum / scored.length) : '—') + '</section>' +
-      (!offlineUse?'<p class="muted">'+scored.length+'/'+roster.length+' hồ sơ có điểm Firebase hoặc đủ chi tiết để tính điểm V1.</p>':'') +
+      (!offlineUse?'<p class="muted">'+scored.length+'/'+roster.length+' hồ sơ có điểm Firebase hoặc đã chốt điểm V1.</p>':'') +
       (state.migration || state.firebase ? '<div class="hint">Có ' + amount(roster.filter(row => row.member.legacy).length) +
-        ' hồ sơ từ Firebase. Điểm Firebase được dùng khi hồ sơ chưa đủ chi tiết V1.</div>' : '') +
+        ' hồ sơ từ Firebase. Điểm Firebase gốc được dùng trước lần chốt đầu tiên nếu hồ sơ còn thiếu chi tiết V1.</div>' : '') +
       (!roster.length ? card('Bắt đầu', actions(firebaseControls() + link('Nhập JSON hoặc dùng hồ sơ mẫu', '#settings', 'alt')),
         'Firebase công khai cung cấp tên trong game, ID và điểm cũ.') : '') +
       '<div class="columns">' +
@@ -1593,16 +1596,16 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
   }
 
   function rankings() {
-    view.innerHTML = heading('Xếp hạng', 'Dùng điểm Firebase cho hồ sơ chưa đủ chi tiết V1.') +
+    view.innerHTML = heading('Xếp hạng', 'Điểm được tính lại sau mỗi lần chốt cập nhật.') +
       '<div class="stack">' + card('', fields(select('Hệ chính', 'filter', classOptions('', 'Tất cả các hệ') + opt('unknown', 'Chưa rõ hệ')) +
         select('Sắp xếp theo', 'order', opt('total', 'Tổng điểm') + opt('rare', 'Quý hiếm') + opt('special', 'Đặc biệt') +
           opt('army', 'Quân bị') + opt('date', 'Ngày cập nhật')))) +
-      card('Bảng xếp hạng', '<div id="ranking"></div>',offlineUse?'':'Các cột theo nhóm dùng công thức V1. Cột Tổng giữ điểm Firebase đã lưu cho đến khi hồ sơ đủ chi tiết.') + '</div>';
+      card('Bảng xếp hạng', '<div id="ranking"></div>',offlineUse?'':'Hồ sơ chưa chốt có thể dùng điểm Firebase gốc. Hồ sơ đã chốt được xếp theo điểm V1, kể cả khi còn thiếu chi tiết.') + '</div>';
     const filter = q('select[name=filter]', view), order = q('select[name=order]', view);
     const render = () => {
       const classId = filter.value, key = order.value;
-      const roster = entries().filter(({member,result,availability}) => member.active!==false&&
-        (offlineUse||result.fromFirebase||member.updatedAt&&availability.complete)&&(!classId || (classId === 'unknown' ? !member.classId : member.classId === classId)))
+      const roster = entries().filter(({member,result}) => member.active!==false&&
+        (offlineUse||result.rankable)&&(!classId || (classId === 'unknown' ? !member.classId : member.classId === classId)))
         .sort((a, b) => key === 'date'
           ? (Date.parse(b.member.updatedAt || 0) || 0) - (Date.parse(a.member.updatedAt || 0) || 0) || byHighest(a, b)
           : b.result[key] - a.result[key] || byHighest(a, b));
@@ -1851,7 +1854,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       if (pending && !fromImage) throw new Error('Hãy chốt hoặc hủy phiếu đối chiếu ảnh trước khi lưu hồ sơ.');
       const nextMember = readManual();
       if (!nextMember || !fromImage && !await confirmProfileUpdate()) return false;
-      const total = D.reportScore(nextMember, state).total;
+      const total = D.reportScore(nextMember, state, true).total;
       if(personalEditing){
         if(draft.rev!==rosterRevision.get(nextMember.id)||editingConfigRevision!==configurationRevision)throw new Error('Hồ sơ hoặc công thức vừa đổi. Mở lại hồ sơ trước khi lưu.');
         nextMember.history.push({at:D.stamp(),total,reason:fromImage?'Nhập từ ảnh đã xác nhận':'Cập nhật thủ công',ruleVersion:configurationRevision});
@@ -2372,7 +2375,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     if(!member){showAccessLogin();return;}
     const local=personalProfile();
     const score=D.reportScore(local,state);
-    const hasScore=score.fromFirebase||local.updatedAt;
+    const hasScore=score.rankable;
     view.innerHTML=heading(member.name,'Hồ sơ thành viên · ID '+member.id,link('Đăng ký sự kiện','#join'))+
       '<div class="stack">'+card('Thông tin trong game',
         '<div class="metrics">'+tile('ID game',member.id,true)+tile('Điểm Firebase',

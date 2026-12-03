@@ -11,6 +11,6 @@ Admin và Thành viên dùng cùng hồ sơ và lịch sự kiện trên Firebas
 
 Admin quản lý trạng thái hồ sơ ở mục **Thành viên** và quản lý công bố, sửa hoặc đóng đăng ký ở mục **Sự kiện**. Các sự kiện lưu trữ và danh sách đăng ký đầy đủ dành cho Admin. Trình duyệt lưu xác nhận đăng ký sau khi Firebase trả kết quả thành công.
 
-Firestore là nguồn dữ liệu chung của AEVN. Hồ sơ nhập từ Realtime Database dùng điểm Firebase đã lưu để xếp hạng trong khi còn thiếu chi tiết V1. Hệ thống hiển thị cả bốn tổng lỗ gốc và dùng số lỗ từng món khi nhóm đã có đủ chi tiết. Hồ sơ đầy đủ được tính theo công thức V1 trên Firestore. Báo cáo dùng chung và sổ quỹ có trong tệp sao lưu tải từ **Cài đặt** của Admin.
+Firestore là nguồn dữ liệu chung của AEVN. Hồ sơ nhập từ Realtime Database có thể dùng điểm gốc trước lần chốt đầu tiên. Mỗi lần chốt, chương trình tính và ghi điểm V1 từ chỉ số đã lưu. Hồ sơ thiếu chi tiết được đánh dấu tạm tính. Tổng lỗ gốc vẫn hiển thị theo nhóm để đối chiếu. Báo cáo dùng chung và sổ quỹ có trong tệp sao lưu tải từ **Cài đặt** của Admin.
 
 Ảnh chụp được xử lý trong trình duyệt. Firestore nhận các giá trị đã đối chiếu. Quyền quản trị, quỹ và danh sách đăng ký đầy đủ được kiểm tra tại Firebase.
