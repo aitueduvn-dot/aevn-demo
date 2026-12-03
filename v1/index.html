@@ -1715,6 +1715,14 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       'min="0" max="1000000000" placeholder="Chưa nhập" step="' + (['hp','atk'].includes(key) ? '1' : 'any') + '"', 'number')).join(''));
   }
 
+  function photoPanel(personal,preview=false) {
+    return '<div id="member-photos">' + card(personal ? 'Cập nhật từ ảnh' : 'Nhập ảnh game', '<label class="field">Chọn ảnh hồ sơ, bảo vật hoặc quân bị' +
+        '<input id="scan-files" type="file" accept="image/*" multiple></label><div id="scan-previews" class="scan-preview"></div>' +
+        actions(btn('Đọc ảnh', 'type="button" id="scan" disabled') + '<span id="scan-status" class="muted" role="status"></span>') +
+        '<div id="scan-report" class="actions" hidden></div><div id="scan-review" class="actions" hidden></div>',
+        preview?'Chọn ảnh để đọc và đối chiếu. Mã cập nhật chỉ cần khi lưu vào Firebase.':'Chọn ảnh và đợi trang tự đọc. Sau đó đối chiếu kết quả trước khi bấm Chốt cập nhật.') + '</div>' ;
+  }
+
   function profile(id, personal = false) {
     personalEditing = personal;
     const existing = personal ? personalProfile() : id === 'new' ? null : state.members.find(member => member.id === id);
@@ -1734,11 +1742,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       (personal ? '<div class="hint">Sau khi chốt cập nhật, chỉ số và điểm sẽ được lưu trực tiếp lên Firebase.'+
         (savedDeviceProfile(id)?actions(btn('Xem bản lưu trên thiết bị','type="button" id="load-device-profile"','alt')):'')+'</div>' : '') +
       legacyMarkup(draft) + card('Thông tin nhân vật', '<form id="profile-fields">' + profileFields() + '</form>') +
-      '<div id="member-photos">' + card(personal ? 'Cập nhật từ ảnh' : 'Nhập ảnh game', '<label class="field">Chọn ảnh hồ sơ, bảo vật hoặc quân bị' +
-        '<input id="scan-files" type="file" accept="image/*" multiple></label><div id="scan-previews" class="scan-preview"></div>' +
-        actions(btn('Đọc ảnh', 'type="button" id="scan" disabled') + '<span id="scan-status" class="muted" role="status"></span>') +
-        '<div id="scan-report" class="actions" hidden></div><div id="scan-review" class="actions" hidden></div>',
-        'Chọn ảnh và đợi trang tự đọc. Sau đó đối chiếu kết quả trước khi bấm Chốt cập nhật.') + '</div>' +
+      photoPanel(personal) +
       card('Bảo vật', '<div id="treasures" class="stack">' + D.groupKeys.map(groupMarkup).join('') + '</div>',
         'Chạm các lỗ tròn để điều chỉnh. Vị trí đã kích hoạt sáng xanh lá.') +
       card('Quân bị', '<p id="army-points" class="points"></p><form class="actions" id="military-fields">' + militaryMarkup() + '</form>') +
@@ -1797,7 +1801,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       q('#profile-fields').innerHTML=profileFields();
       q('#military-fields').innerHTML=militaryMarkup();
       for(const key of D.groupKeys)refreshGroup(key);
-      profileHeader();notice('Đã điền dữ liệu cũ. Đối chiếu chỉ số trước khi gửi cho Admin.');
+      profileHeader();notice('Đã điền dữ liệu cũ. Đối chiếu chỉ số trước khi lưu vào Firebase.');
     });
     q('#save-member').addEventListener('click', () => commitProfile(false));
     for (const form of [q('#profile-fields'), q('#military-fields')]) {
@@ -1938,9 +1942,10 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
           if (draft === active) message.textContent = status;
         });
         if (draft !== active || !scan.isConnected) return;
-        const basic = new FormData(q('#profile-fields'));
-        pending = D.patchFromImage(result, state, { ...draft, id: basic.get('id'), name: basic.get('name'),
-          level: basic.get('level') ? Number(basic.get('level')) : null, classId: basic.get('classId') || null });
+        const form=q('#profile-fields');
+        const basic=form?new FormData(form):null;
+        pending = D.patchFromImage(result, state, basic?{ ...draft, id: basic.get('id'), name: basic.get('name'),
+          level: basic.get('level') ? Number(basic.get('level')) : null, classId: basic.get('classId') || null }:draft);
         if (personalEditing) pending = pending.filter(item => item.kind !== 'profile' || !['id','name'].includes(item.key));
         message.textContent = (pending.length ? pending.length + ' giá trị đọc được.' : 'Chưa đọc được giá trị đủ rõ.') +
           (result.conflicts ? ' ' + result.conflicts + ' giá trị giữa các ảnh mâu thuẫn và đã được bỏ qua.' : '');
@@ -1953,7 +1958,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
         else {
           pending = null;
           panel.hidden = false;
-          panel.innerHTML = '<div class="hint warn">Hãy thử ảnh rõ hơn, giữ đủ tên và vòng lỗ hoặc nhập tay ở dưới. Dữ liệu hồ sơ đã được giữ nguyên.</div>';
+          panel.innerHTML = '<div class="hint warn">Hãy thử ảnh rõ hơn và giữ đủ tên bảo vật, vòng lỗ hoặc chỉ số quân bị. Dữ liệu hồ sơ đã được giữ nguyên.</div>';
         }
       } catch (error) {
         if (!scan.isConnected || draft !== active) return;
@@ -2000,6 +2005,10 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       const selected = pending.map((item,index) => [item,form.elements['value-' + index],form.elements['use-' + index].checked])
         .filter(([, , checked]) => checked);
       if (!selected.length) { notice('Chọn ít nhất một mục để chốt.', true); return; }
+      if(q('#photo-unlock')){
+        savePhotoPreview(selected.map(([item,field])=>({item,value:field.value})));
+        return;
+      }
       const groups = new Set();
       for (const [item, field] of selected) {
         if (item.kind === 'profile') q('#profile-fields').elements[item.key].value = field.value;
@@ -2431,9 +2440,82 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     }catch{return null;}
   }
 
+  async function persistPhotoPreview(changes, code) {
+    const member=memberVerified?signedMember:await unlockMember(signedMember.id,code);
+    const next=D.clone(member);
+    for(const {item,value} of changes){
+      if(item.kind==='profile')next[item.key]=item.key==='level'?Number(value):value;
+      else if(item.kind==='military')next.military[item.key]=Number(value);
+      else {
+        const treasure=state.catalog.find(entry=>entry.id===item.key);
+        if(!treasure||Number(value)>state.rules.groups[treasure.group].max){
+          throw new Error('Danh mục hoặc giới hạn lỗ vừa đổi. Vui lòng đọc lại ảnh trước khi lưu.');
+        }
+        next.holes[item.key]=Number(value);
+      }
+    }
+    next.updatedAt=D.stamp();
+    D.validate({...D.baseState(),rules:state.rules,catalog:state.catalog,members:[next]});
+    const total=D.reportScore(next,state).total;
+    next.history.push({at:next.updatedAt,total,reason:'Nhập từ ảnh đã xác nhận',ruleVersion:configurationRevision});
+    await saveSharedProfile(next,true,true);
+    return total;
+  }
+
+  function savePhotoPreview(changes) {
+    const dialog=q('#photo-unlock'), form=q('form',dialog), button=q('button[type=submit]',form);
+    const errorLabel=q('#photo-unlock-error');
+    const submit=async(code)=>{
+      if(committingProfile)return;
+      committingProfile=true;
+      button.disabled=true;
+      q('button[type=button]',form).disabled=true;
+      errorLabel.textContent='';
+      try{
+        const total=await persistPhotoPreview(changes,code);
+        if(dialog.open)dialog.close();
+        go('#profile');
+        notice('Đã chốt cập nhật trên Firebase · '+amount(total)+' điểm.');
+      }catch(error){
+        const message=error.code?.startsWith('auth/')?'Mã cập nhật không đúng hoặc đã được đổi.':error.message;
+        if(dialog.open)errorLabel.textContent=message;
+        else notice(message,true);
+      }finally{
+        committingProfile=false;
+        button.disabled=false;
+        q('button[type=button]',form).disabled=false;
+      }
+    };
+    if(memberVerified){void submit('');return;}
+    form.reset();
+    form.onsubmit=event=>{
+      event.preventDefault();
+      void submit(String(new FormData(form).get('code')).trim());
+    };
+    q('button[type=button]',form).onclick=()=>dialog.close();
+    dialog.oncancel=event=>{if(committingProfile)event.preventDefault();};
+    errorLabel.textContent='';
+    dialog.showModal();
+  }
+
+  function openPhotoPreview() {
+    clearScan();
+    personalEditing=true;
+    draft=D.clone(signedMember);
+    view.innerHTML=heading('Cập nhật từ ảnh','Hồ sơ '+signedMember.name+' · ID '+signedMember.id,link('Về hồ sơ','#home','alt'))+
+      photoPanel(true,true)+
+      '<dialog id="photo-unlock" aria-labelledby="photo-unlock-title"><form><h2 id="photo-unlock-title">Xác nhận lưu vào Firebase</h2>'+
+      '<p class="muted actions">Nhập mã cập nhật riêng để lưu các mục anh đã chọn.</p>'+
+      '<div class="actions">'+input('Mã cập nhật','code','','required maxlength="64" autocomplete="current-password"','password')+'</div>'+
+      '<p id="photo-unlock-error" role="alert"></p>'+actions(btn('Xác thực và lưu','type="submit"')+
+        btn('Quay lại ảnh','type="button"','alt'))+'</form></dialog>';
+    setupImagePanel();
+  }
+
+
   function openMemberProfile(focusPhoto) {
     if (!signedMember) {showAccessLogin();return;}
-    if(!memberVerified){showMemberUnlock();return;}
+    if(!memberVerified){if(focusPhoto)openPhotoPreview();else showMemberUnlock();return;}
     profile(signedMember.id,true);
     if (focusPhoto) requestAnimationFrame(()=>q('#member-photos')?.scrollIntoView({block:'start'}));
   }
