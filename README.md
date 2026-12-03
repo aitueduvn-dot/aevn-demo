@@ -7,10 +7,10 @@ Trang Tổng quan Firebase đọc các số tổng theo lần chốt gần nhấ
 
 ## AEVN V1 trên GitHub Pages
 
-Admin và Thành viên dùng cùng hồ sơ và lịch sự kiện trên Firebase của AEVN. Thành viên mở trang bằng ID game. Để xem chi tiết và lưu chỉ số, nhập mã cập nhật riêng do Admin cấp trong hồ sơ thành viên. Mã dùng cho phiên đăng nhập hiện tại. Kết quả nhập tay hoặc đọc ảnh được lưu ngay sau khi bấm **Chốt cập nhật**.
+Admin và Thành viên dùng cùng hồ sơ và lịch sự kiện trên Firebase của AEVN. Ai biết ID game của hồ sơ đang hoạt động đều có thể xem và cập nhật số liệu trong game. Chọn **Chốt cập nhật → OK** để lưu trực tiếp vào Firebase.
 
-Admin dùng mục **Thành viên** để cấp hoặc đổi mã, và mục **Sự kiện** để tạo nháp, công bố, sửa hoặc đóng đăng ký. Các sự kiện lưu trữ và danh sách đăng ký đầy đủ dành cho Admin. Thành viên đã nhập mã có thể kiểm tra biên nhận đăng ký trên trình duyệt đã lưu mã biên nhận.
+Admin quản lý trạng thái hồ sơ ở mục **Thành viên** và quản lý công bố, sửa hoặc đóng đăng ký ở mục **Sự kiện**. Các sự kiện lưu trữ và danh sách đăng ký đầy đủ dành cho Admin. Trình duyệt lưu xác nhận đăng ký sau khi Firebase trả kết quả thành công.
 
 Firestore là nguồn dữ liệu chung của AEVN. Hồ sơ nhập từ Realtime Database dùng điểm Firebase đã lưu để xếp hạng trong khi còn thiếu chi tiết V1. Hệ thống hiển thị cả bốn tổng lỗ gốc và dùng số lỗ từng món khi nhóm đã có đủ chi tiết. Hồ sơ đầy đủ được tính theo công thức V1 trên Firestore. Báo cáo dùng chung và sổ quỹ có trong tệp sao lưu tải từ **Cài đặt** của Admin.
 
-Ảnh chụp được xử lý trong trình duyệt. Firestore nhận các giá trị đã đối chiếu. Chỉ tài khoản xác thực đúng hồ sơ được ghi chỉ số. Quyền quản trị và quỹ được kiểm tra tại Firebase.
+Ảnh chụp được xử lý trong trình duyệt. Firestore nhận các giá trị đã đối chiếu. Quyền quản trị, quỹ và danh sách đăng ký đầy đủ được kiểm tra tại Firebase.
