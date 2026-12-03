@@ -140,6 +140,24 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     return { missingTreasures, missingMilitary, complete: !missingTreasures && !missingMilitary };
   }
 
+  function reportScore(member, state) {
+    const result = score(member, state);
+    const available = coverage(member, state);
+    for (const key of groupKeys) {
+      const aggregate = member.legacy?.aggregates?.[key];
+      if (!finite(aggregate, 0, 1000000000)) continue;
+      const hasMissing = state.catalog.some(item => item.group === key && !Object.hasOwn(member.holes, item.id));
+      if (hasMissing) result[key] = Math.max(result[key], aggregate * state.rules.groups[key].points);
+    }
+    result.rare = round(result.rare + result.rareTimed);
+    result.special = round(result.special + result.specialTimed);
+    result.calculated = round(result.rare + result.special + result.army);
+    result.fromFirebase = !available.complete && finite(member.legacy?.oldScore, 0, Number.MAX_SAFE_INTEGER);
+    result.total = result.fromFirebase ? member.legacy.oldScore : result.calculated;
+    return result;
+  }
+
+
   function validateEvents(state) {
     if (state.events === undefined) state.events = [];
     required(Array.isArray(state.events), 'Danh sách sự kiện không hợp lệ.');
@@ -261,7 +279,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       const aggregates = {};
       for (const [group, field] of Object.entries(legacyGroups)) {
         const quantity = parse(row[field]);
-        if (integer(quantity, 0, 1000000000)) { aggregates[group] = quantity; metadata.legacyGroups++; }
+        if (finite(quantity, 0, 1000000000)) { aggregates[group] = quantity; metadata.legacyGroups++; }
       }
       for (const [stat, field] of Object.entries(legacyStats)) {
         const quantity = parse(row[field]);
@@ -405,7 +423,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
   }
 
   globalThis.AEVN = { groups, groupKeys, labels, militaryKeys, classes, normalize, treasureId, stamp, clone,
-    integer, finite, validId, baseState, emptyMember, score, coverage, validate, migrateFirebase, mergePublicFirebase, examples, patchFromImage, parseText, eventStatus, registerEvent };
+    integer, finite, validId, baseState, emptyMember, score, reportScore, coverage, validate, migrateFirebase, mergePublicFirebase, examples, patchFromImage, parseText, eventStatus, registerEvent };
 })();
 </script>
 <script id="aevn-vision">
@@ -915,7 +933,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     D.classes.map(value => opt(value, value, picked === value)).join('');
   const empty = text => '<p class="empty">' + escape(text) + '</p>';
   const memberHref = id => '#member/' + encodeURIComponent(id);
-  const entries = () => state.members.map(member => ({ member, result: D.score(member, state), availability: D.coverage(member, state) }));
+  const entries = () => state.members.map(member => ({ member, result: D.reportScore(member, state), availability: D.coverage(member, state) }));
   const byHighest = (a, b) => b.result.total - a.result.total || a.member.name.localeCompare(b.member.name, 'vi');
   const classText = member => member.classId || 'Chưa rõ hệ';
   const age = member => member.updatedAt ? Math.max(0, Math.round((Date.parse(localDay()) - Date.parse(localDay(member.updatedAt))) / 86400000)) : Infinity;
@@ -1012,7 +1030,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
 
   function home() {
     const roster = entries().filter(({member})=>member.active!==false).sort(byHighest);
-    const scored=roster.filter(({member,availability})=>offlineUse||member.updatedAt&&availability.complete);
+    const scored=roster.filter(({member,result,availability})=>offlineUse||result.fromFirebase||member.updatedAt&&availability.complete);
     const stale = roster.filter(row => isLate(row.member)).sort((a, b) => {
       if (!a.member.updatedAt) return b.member.updatedAt ? -1 : 0;
       if (!b.member.updatedAt) return 1;
@@ -1026,9 +1044,9 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       '<section class="metrics" aria-label="Số liệu quân đoàn">' + tile('Tổng thành viên', amount(roster.length), true) +
       tile('Đã cập nhật trong kỳ', amount(roster.length - stale.length)) + tile('Tổng điểm', amount(sum)) +
       tile('Điểm trung bình', scored.length ? amount(sum / scored.length) : '—') + '</section>' +
-      (!offlineUse?'<p class="muted">'+scored.length+'/'+roster.length+' hồ sơ đủ chỉ số để tính điểm tổng hợp.</p>':'') +
+      (!offlineUse?'<p class="muted">'+scored.length+'/'+roster.length+' hồ sơ có điểm Firebase hoặc đủ chi tiết để tính điểm V1.</p>':'') +
       (state.migration || state.firebase ? '<div class="hint">Có ' + amount(roster.filter(row => row.member.legacy).length) +
-        ' hồ sơ từ Firebase. Điểm V1 được tính từ lỗ bảo vật và chỉ số quân bị đã nhập. Điểm cũ nằm trong hồ sơ để đối chiếu.</div>' : '') +
+        ' hồ sơ từ Firebase. Điểm Firebase được dùng khi hồ sơ chưa đủ chi tiết V1.</div>' : '') +
       (!roster.length ? card('Bắt đầu', actions(firebaseControls() + link('Nhập JSON hoặc dùng hồ sơ mẫu', '#settings', 'alt')),
         'Firebase công khai cung cấp tên trong game, ID và điểm cũ.') : '') +
       '<div class="columns">' +
@@ -1575,22 +1593,22 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
   }
 
   function rankings() {
-    view.innerHTML = heading('Xếp hạng', 'Điểm tính theo công thức hiện tại và dữ liệu đã xác nhận.') +
+    view.innerHTML = heading('Xếp hạng', 'Dùng điểm Firebase cho hồ sơ chưa đủ chi tiết V1.') +
       '<div class="stack">' + card('', fields(select('Hệ chính', 'filter', classOptions('', 'Tất cả các hệ') + opt('unknown', 'Chưa rõ hệ')) +
         select('Sắp xếp theo', 'order', opt('total', 'Tổng điểm') + opt('rare', 'Quý hiếm') + opt('special', 'Đặc biệt') +
           opt('army', 'Quân bị') + opt('date', 'Ngày cập nhật')))) +
-      card('Bảng xếp hạng', '<div id="ranking"></div>',offlineUse?'':'Xếp hạng hồ sơ đã xác nhận và đủ chỉ số. Xem hồ sơ tạm tính trong mục Thành viên.') + '</div>';
+      card('Bảng xếp hạng', '<div id="ranking"></div>',offlineUse?'':'Các cột theo nhóm dùng công thức V1. Cột Tổng giữ điểm Firebase đã lưu cho đến khi hồ sơ đủ chi tiết.') + '</div>';
     const filter = q('select[name=filter]', view), order = q('select[name=order]', view);
     const render = () => {
       const classId = filter.value, key = order.value;
-      const roster = entries().filter(({member,availability}) => member.active!==false&&
-        (offlineUse||member.updatedAt&&availability.complete)&&(!classId || (classId === 'unknown' ? !member.classId : member.classId === classId)))
+      const roster = entries().filter(({member,result,availability}) => member.active!==false&&
+        (offlineUse||result.fromFirebase||member.updatedAt&&availability.complete)&&(!classId || (classId === 'unknown' ? !member.classId : member.classId === classId)))
         .sort((a, b) => key === 'date'
           ? (Date.parse(b.member.updatedAt || 0) || 0) - (Date.parse(a.member.updatedAt || 0) || 0) || byHighest(a, b)
           : b.result[key] - a.result[key] || byHighest(a, b));
       q('#ranking', view).innerHTML = table(['Hạng', 'Thành viên', 'Hệ', 'Quý hiếm', 'Đặc biệt', 'Quân bị', 'Tổng', 'Cập nhật'],
         roster.map(({member, result, availability}, index) => [
-          index + 1, '<a href="' + memberHref(member.id) + '">' + escape(member.name) + '</a>' + (availability.complete ? '' : '<br>' + badge('Tạm tính')),
+          index + 1, '<a href="' + memberHref(member.id) + '">' + escape(member.name) + '</a>' + (result.fromFirebase ? '<br>'+badge('Điểm Firebase') : availability.complete ? '' : '<br>' + badge('Tạm tính')),
           escape(classText(member)), amount(result.rare), amount(result.special), amount(result.army),
           '<strong class="points">' + amount(result.total) + '</strong>', escape(date(member.updatedAt))
         ]));
@@ -1637,10 +1655,11 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
   }
 
   function profileHeader() {
-    const result = D.score(draft, state);
+    const result = D.reportScore(draft, state);
     const availability = D.coverage(draft, state);
     q('#profile-score').textContent = amount(result.total);
-    q('#profile-coverage').innerHTML = availability.complete ? badge('Đủ dữ liệu', 'ready') :
+    q('#profile-calculated').textContent = result.fromFirebase?'Điểm V1 tạm tính · '+amount(result.calculated):'';
+    q('#profile-coverage').innerHTML = result.fromFirebase ? badge('Điểm Firebase','ready') : availability.complete ? badge('Đủ dữ liệu', 'ready') :
       badge('Tạm tính · ' + availability.missingTreasures + ' bảo vật, ' + availability.missingMilitary + ' chỉ số còn thiếu');
     for (const key of D.groupKeys) {
       const cell = q('[data-group-score="' + key + '"]');
@@ -1676,10 +1695,10 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       '<p>Đã nạp tên trong game và ID. Nhập chỉ số quân bị và lỗ bảo vật để tính điểm V1.</p>' +
       (Number.isFinite(member.legacy.oldScore) ? '<p>Điểm Firebase theo công thức cũ · ' + amount(member.legacy.oldScore) + '</p>' : '') + '</div>';
     const groupList = D.groupKeys.filter(key => Number.isFinite(member.legacy.aggregates?.[key])).map(key =>
-      '<li>' + escape(D.groups[key].label) + ' · ' + amount(member.legacy.aggregates[key]) + ' lỗ</li>').join('');
-    return '<div class="hint warn"><strong>Dữ liệu chuyển từ Firebase</strong><p>Firebase lưu tổng lỗ theo nhóm. Nhập thêm ảnh hoặc từng bảo vật để hoàn thiện điểm V1.</p>' +
+      '<li>' + escape(D.groups[key].label) + ' · ' + amount(member.legacy.aggregates[key]) + ' lỗ' + (Number.isInteger(member.legacy.aggregates[key])?'':' · số gốc cần đối chiếu') + '</li>').join('');
+    return '<div class="hint"><strong>Tổng lỗ bảo vật từ Firebase</strong><p>Dữ liệu gốc ghi tổng lỗ theo nhóm. Chi tiết từng món sẽ hiện khi đã được nhập hoặc đọc từ ảnh.</p>' +
       (groupList ? '<ul>' + groupList + '</ul>' : '') + (Number.isFinite(member.legacy.oldScore) ?
-        '<p>Điểm theo cách tính cũ · ' + amount(member.legacy.oldScore) + '</p>' : '') + '</div>';
+        '<p>Điểm Firebase gốc · ' + amount(member.legacy.oldScore) + '</p>' : '') + '</div>';
   }
 
   function profileFields() {
@@ -1710,8 +1729,8 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     const headingName = existing ? existing.name : 'Thêm thành viên';
     view.innerHTML = heading(headingName, existing ? 'ID ' + existing.id + ' · ' + classText(existing) : 'Nhập tay hoặc dùng ảnh chụp game.',
       personal ? link('Về hồ sơ', '#home', 'alt') : link('Thành viên', '#members', 'alt')) +
-      '<div class="stack"><section class="card row split"><div><p class="muted">Tổng điểm V1</p>' +
-      '<div id="profile-score" class="points-big" aria-live="polite"></div></div><div id="profile-coverage"></div></section>' +
+      '<div class="stack"><section class="card row split"><div><p class="muted">Tổng điểm</p>' +
+      '<div id="profile-score" class="points-big" aria-live="polite"></div><div id="profile-calculated" class="muted"></div></div><div id="profile-coverage"></div></section>' +
       (personal ? '<div class="hint">Sau khi chốt cập nhật, chỉ số và điểm sẽ được lưu trực tiếp lên Firebase.'+
         (savedDeviceProfile(id)?actions(btn('Xem bản lưu trên thiết bị','type="button" id="load-device-profile"','alt')):'')+'</div>' : '') +
       legacyMarkup(draft) + card('Thông tin nhân vật', '<form id="profile-fields">' + profileFields() + '</form>') +
@@ -1837,7 +1856,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       if (pending && !fromImage) throw new Error('Hãy chốt hoặc hủy phiếu đối chiếu ảnh trước khi lưu hồ sơ.');
       const nextMember = readManual();
       if (!nextMember) return false;
-      const total = D.score(nextMember, state).total;
+      const total = D.reportScore(nextMember, state).total;
       if(personalEditing){
         if(!memberVerified)throw new Error('Cần mã cập nhật thành viên.');
         if(draft.rev!==rosterRevision.get(nextMember.id)||editingConfigRevision!==configurationRevision)throw new Error('Hồ sơ hoặc công thức vừa đổi. Mở lại hồ sơ trước khi lưu.');
@@ -2423,16 +2442,17 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     const member=signedMember;
     if(!member){showAccessLogin();return;}
     const local=personalProfile();
-    const score=D.score(local,state).total;
+    const score=D.reportScore(local,state);
+    const hasScore=score.fromFirebase||local.updatedAt;
     view.innerHTML=heading(member.name,'Hồ sơ thành viên · ID '+member.id,link('Đăng ký sự kiện','#join'))+
       '<div class="stack">'+card('Thông tin trong game',
         '<div class="metrics">'+tile('ID game',member.id,true)+tile('Điểm Firebase',
           Number.isFinite(member.legacy?.oldScore)?amount(member.legacy.oldScore):'—')+'</div>',
         'Thông tin được lấy từ danh sách công khai của quân đoàn.')+
-      card('Hồ sơ chi tiết', '<div class="metrics">'+tile('Điểm V1',local.updatedAt?amount(score):'Chưa nhập',true)+
+      card('Hồ sơ chi tiết', '<div class="metrics">'+tile('Điểm xếp hạng',hasScore?amount(score.total):'Chưa nhập',true)+
         tile('Cập nhật gần nhất',date(local.updatedAt))+'</div>'+actions(
           link('Cập nhật từ ảnh','#profile/anh')+link('Xem chi tiết','#profile','alt')),
-        memberVerified?(D.coverage(local,state).complete?'Hồ sơ đồng bộ với Firebase.':'Điểm tạm tính vì hồ sơ chưa đủ dữ liệu.'):
+        memberVerified?(score.fromFirebase?'Đang dùng điểm Firebase gốc.':D.coverage(local,state).complete?'Hồ sơ đồng bộ với Firebase.':'Điểm tạm tính vì hồ sơ chưa đủ dữ liệu.'):
         'Dùng mã cập nhật của thành viên để xem chi tiết và lưu trực tiếp vào Firebase.')+
       card('Sự kiện chung',link('Xem và đăng ký sự kiện','#join','alt'),
         'Mở lịch sự kiện để chọn chương trình đang nhận đăng ký.')+'</div>';
