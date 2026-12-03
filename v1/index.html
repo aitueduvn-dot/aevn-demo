@@ -1160,34 +1160,79 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
 
   let sharedViewRun=0;
   let stopEventList;
+  async function fetchPublishedEvents(signal) {
+    const origin=testShared?'http://127.0.0.1:8080':'https://firestore.googleapis.com';
+    const project=testShared?'demo-aevn':eventConfig.projectId;
+    const parent=origin+'/v1/projects/'+project+'/databases/(default)/documents/aevnV1Shared/v1';
+    const response=await fetch(parent+':runQuery',{
+      method:'POST',signal,headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({structuredQuery:{
+        from:[{collectionId:'events'}],
+        where:{fieldFilter:{field:{fieldPath:'published'},op:'EQUAL',value:{booleanValue:true}}}
+      }})
+    });
+    if(!response.ok)throw new Error('Chưa tải được lịch.');
+    const rows=await response.json();
+    if(!Array.isArray(rows))throw new Error('Lịch sự kiện trả về sai định dạng.');
+    const stamp=value=>{
+      const date=new Date(value);
+      return Number.isFinite(+date)?{toDate:()=>date,toMillis:()=>+date}:null;
+    };
+    return rows.flatMap(({document})=>{
+      const id=document?.name.split('/').at(-1);
+      const fields=document?.fields;
+      if(!eventIdValid(id)||!fields)return [];
+      const startsAt=stamp(fields.startsAt?.timestampValue),deadline=stamp(fields.deadline?.timestampValue);
+      if(!startsAt||!deadline)return [];
+      return [{id,startsAt,deadline,name:fields.name?.stringValue||'Sự kiện',
+        open:fields.open?.booleanValue===true,published:true,
+        count:Number(fields.count?.integerValue??0),
+        capacity:fields.capacity?.integerValue==null?null:Number(fields.capacity.integerValue)}];
+    });
+  }
+
   function renderSharedList() {
     const title='Đăng ký sự kiện';
-    let active=true;
+    let active=true,loaded=false,live=false;
     let unsubscribe;
-    const fail=()=>{
-      stopEventList?.();
-      view.innerHTML=heading(title)+card('Chưa tải được lịch sự kiện',
-        empty('Kiểm tra kết nối rồi thử tải lại.')+actions(btn('Tải lại lịch','id="retry-shared"','alt')));
-      q('#retry-shared').addEventListener('click',route);
+    const request=new AbortController();
+    const draw=list=>{
+      list.sort((a,b)=>b.startsAt.toMillis()-a.startsAt.toMillis());
+      view.innerHTML=heading(title,'Chọn sự kiện để xem lịch và đăng ký.',
+        signedMember?link('Hồ sơ của tôi','#home','alt'):'')+
+        card('Sự kiện của quân đoàn',list.length?eventRows(list,joinHref):
+          empty('Chưa có sự kiện được công bố. Lịch sẽ hiện tại đây khi ban tổ chức công bố.'))+
+        (accessMode==='admin'?actions(link('Quản lý sự kiện','#events','alt')):'');
+      loaded=true;
+      clearTimeout(timeout);
     };
-    const timeout=setTimeout(fail,15000);
-    stopEventList=()=>{active=false;clearTimeout(timeout);unsubscribe?.();};
+    const timeout=setTimeout(()=>{
+      if(!active||loaded)return;
+      request.abort();
+      view.innerHTML=heading(title)+card('Chưa tải được lịch sự kiện',
+        empty('Kết nối đang chậm. Anh có thể tải lại lịch.')+actions(btn('Tải lại lịch','id="retry-shared"','alt')));
+      q('#retry-shared').addEventListener('click',route);
+    },8000);
+    const fallback=setTimeout(()=>{
+      void fetchPublishedEvents(request.signal).then(list=>{if(active&&!live)draw(list);}).catch(()=>{});
+    },500);
+    stopEventList=()=>{
+      active=false;clearTimeout(timeout);clearTimeout(fallback);request.abort();unsubscribe?.();
+    };
     view.innerHTML=heading(title)+card('',empty('Đang tải lịch sự kiện…'));
     void sharedAccess().then(service=>{
       if(!active)return;
       unsubscribe=service.events.where('published','==',true).onSnapshot({includeMetadataChanges:true},results=>{
         if(!active||results.metadata.fromCache)return;
-        clearTimeout(timeout);
-        const list=results.docs.filter(item=>eventIdValid(item.id)).map(onlineEvent)
-          .sort((a,b)=>b.startsAt.toMillis()-a.startsAt.toMillis());
-        view.innerHTML=heading(title,signedMember?'Chọn sự kiện để xem lịch và đăng ký.':'Chọn sự kiện rồi nhập ID game để đăng ký.',
-          signedMember?link('Hồ sơ của tôi','#home','alt'):'')+
-          card('Sự kiện của quân đoàn',list.length?eventRows(list,joinHref):
-            empty('Chưa có sự kiện được công bố. Lịch sẽ hiện tại đây khi ban tổ chức công bố.'))+
-          (accessMode==='admin'?actions(link('Quản lý sự kiện','#events','alt')):'');
-      },()=>{if(active)fail();});
-    }).catch(()=>{if(active)fail();});
+        const first=!live;
+        live=true;
+        clearTimeout(fallback);
+        request.abort();
+        if(first||results.docChanges().length)draw(results.docs.filter(item=>eventIdValid(item.id)).map(onlineEvent));
+      },()=>{});
+    }).catch(()=>{});
   }
+
 
   function eventRows(list,href) {
     return '<div class="list">'+list.map(event=>'<a class="list-item" href="'+href(event.id)+'">'+
@@ -1221,7 +1266,10 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
           const gameId=String(new FormData(form).get('gameId')||'').trim();
           if(!D.validId(gameId)){notice('Vui lòng nhập ID game hợp lệ.',true);return;}
           const submit=form.querySelector('button');
+          if(!navigator.onLine){notice('Thiết bị đang ngoại tuyến. Kết nối mạng rồi thử lại.',true);return;}
           submit.disabled=true;
+          submit.textContent='Đang gửi đăng ký…';
+          const slow=setTimeout(()=>{if(form.isConnected)notice('Firebase phản hồi chậm. Đang chờ xác nhận lượt đăng ký.');},6000);
           try {
             const receipt=receiptId();
             const batch=service.db.batch();
@@ -1232,6 +1280,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
             await batch.commit();
             rememberValue(receiptKey(id,gameId),memberVerified?receipt:'local');
             if(form.isConnected){
+              notice();
               q('#joined-count').textContent='Đã đăng ký · '+(event.count+1)+(event.capacity===null?'':'/'+event.capacity);
               form.outerHTML='<p class="hint" role="status">Đăng ký thành công · ID '+escape(gameId)+'. Lượt đăng ký đã được lưu cho ban tổ chức.</p>';
             }
@@ -1239,7 +1288,10 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
             if(form.isConnected) notice(error.code==='permission-denied' ?
               'Không nhận được đăng ký. Kiểm tra ID game, lượt đăng ký trước đó và số chỗ còn lại.' :
               'Chưa kết nối được Firebase. Vui lòng thử lại.',true);
-          } finally {if(submit.isConnected)submit.disabled=false;}
+          } finally {
+            clearTimeout(slow);
+            if(submit.isConnected){submit.disabled=false;submit.textContent='Xác nhận đăng ký';}
+          }
         });
       };
     });
@@ -2399,7 +2451,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
         card('Đăng nhập thành viên','<form id="member-login">'+
           input('ID game','gameId','','required inputmode="numeric" pattern="[0-9]{1,24}" maxlength="24"')+
           actions(btn('Vào hồ sơ thành viên'))+'</form>','Dùng ID để mở hồ sơ công khai của anh.'))+
-      actions(link('Xem sự kiện đang mở','#join','alt'))+'</div>';
+      '</div>';
     q('#mode-member').addEventListener('click',()=>{notice();showAccessLogin('member');});
     q('#mode-admin').addEventListener('click',()=>{notice();showAccessLogin('admin');});
     const form=q(admin?'#organizer-login':'#member-login');
@@ -2409,6 +2461,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       const data=new FormData(form);
       submit.disabled=true;
       const original=location.hash;
+      const eventDestination=original==='#join'||eventIdValid(original.startsWith('#join/')?original.slice(6):'');
       try{
         if(admin){
           const service=await sharedAccess();
@@ -2421,7 +2474,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
           if(!form.isConnected){await service.auth.signOut();return;}
           await loadSharedState('admin');
           rememberAccess('admin');watchAdmin();
-          if(original.startsWith('#organizer')||original==='#fund'||original==='#events'||original.startsWith('#event/'))route();
+          if(eventDestination||original.startsWith('#organizer')||original==='#fund'||original==='#events'||original.startsWith('#event/'))route();
           else go('#home');
           notice();
         }else{
@@ -2430,7 +2483,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
           signedMember=member;
           rememberAccess('member',member.id);
           if(memberVerified)watchMember(member.id);
-          go('#home');
+          go(eventDestination?original:'#home');
           notice();
         }
       }catch(error){
@@ -2622,7 +2675,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     if (route === 'login') { showAccessLogin(); return; }
     if (route === 'fund') { renderFund(); return; }
     const publicEvent = route === 'join' || route.startsWith('join/');
-    if (!publicEvent && accessMode === 'guest') { showAccessLogin(route.startsWith('organizer') ? 'admin' : 'member'); return; }
+    if (accessMode === 'guest') { showAccessLogin(route.startsWith('organizer')||route.startsWith('event/')||route==='events' ? 'admin' : 'member'); return; }
     if (!publicEvent && accessMode === 'member') {
       if(route==='profile'||route==='profile/anh') openMemberProfile(route==='profile/anh');
       else memberHome();
