@@ -1415,7 +1415,9 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       [escape(names[memberId]||memberId),escape(memberId),escape(stampText(entry.at)),
         event.archived?'':btn('Hủy lượt','type="button" data-shared-cancel="'+escape(memberId)+'"','alt small')]);
     view.innerHTML=heading(event.name,'',back)+'<div class="stack">'+
-      card('Trạng thái',onlineBadge(event)+(event.archived?'<p class="muted actions">'+escape(event.description)+'</p>'+actions(btn('Mở lại đăng ký','id="reopen-archive"')):actions(event.published===false?
+      card('Trạng thái',onlineBadge(event)+(event.archived?'<p class="muted actions">'+escape(event.description)+'</p>'+'<form id="reopen-archive" class="actions"><div class="fields event-fields">'+input('Bắt đầu (giờ Việt Nam)','startsAt','','required','datetime-local')+
+        input('Hạn đăng ký (giờ Việt Nam)','deadline','','','datetime-local')+'</div>'+
+        actions(btn('Mở lại đăng ký','type="submit"'))+'</form>':actions(event.published===false?
         btn('Công bố và mở đăng ký','id="toggle-shared"'):
         btn(event.open?'Đóng đăng ký':'Mở đăng ký','id="toggle-shared"','alt')+link('Mở trang đăng ký',joinHref(id),'alt'))+
         (event.published===false?'':input('Link đăng ký','join-url',url.href,'readonly id="online-link"')+
@@ -1423,17 +1425,23 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       (event.archived?'':card('Thông tin sự kiện',sharedEventForm(event),'Nếu đã chọn giờ bắt đầu, hạn đăng ký mặc định là giờ đó. Khi chưa có lịch, Admin có thể đóng đăng ký thủ công.'))+
       card('Danh sách đăng ký · '+rows.length,table(['Thành viên','ID game','Lúc đăng ký','Thao tác'],rows,'Chưa có lượt đăng ký.'))+'</div>';
     if(event.archived){
-      q('#reopen-archive').onclick=async e=>{
-        const button=e.currentTarget;
-        if(!await confirmAction('Mở lại đăng ký?','Giữ các lượt đã có. Thành viên có thể đăng ký ngay, lịch thi đấu bổ sung sau.','Mở đăng ký',true))return;
+      q('#reopen-archive').onsubmit=async e=>{
+        e.preventDefault();
+        const form=e.currentTarget, data=new FormData(form), button=form.querySelector('button');
+        const startsAt=eventTime(data.get('startsAt')), deadline=data.get('deadline')?eventTime(data.get('deadline')):startsAt;
+        if(!startsAt||!deadline||Date.parse(deadline)>Date.parse(startsAt)||Date.parse(deadline)<=Date.now()){
+          notice('Chọn giờ bắt đầu và hạn đăng ký hợp lệ. Hạn đăng ký phải ở tương lai và trước hoặc trùng giờ bắt đầu.',true);return;
+        }
+        if(!await confirmAction('Mở lại đăng ký?','Giữ các lượt đã có và công bố lịch mới cho thành viên.','Mở đăng ký',true))return;
         button.disabled=true;
         try{
           await service.db.runTransaction(async tx=>{
             const ref=service.events.doc(id);
             const current=(await tx.get(ref)).data();
             if(!current?.archived)throw new Error('Sự kiện đã được mở ở thiết bị khác.');
-            tx.update(ref,{archived:false,published:true,open:true,startsAt:null,deadline:null,
-              description:current.description.startsWith('Sự kiện lưu trữ.')?'Lịch thi đấu sẽ được ban tổ chức thông báo sau.':current.description});
+            tx.update(ref,{archived:false,published:true,open:true,
+              startsAt:service.timestamp.fromDate(new Date(startsAt)),deadline:service.timestamp.fromDate(new Date(deadline)),
+              description:current.description.startsWith('Sự kiện lưu trữ.')?'':current.description});
           });
           route();notice('Đã mở đăng ký và giữ các lượt đã có.');
         }catch(error){notice(error.message,true);}
@@ -2504,13 +2512,45 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
   const kindText = kind => kind==='income'?'Thu':'Chi';
   const moneyId = () => 'tx-'+Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('');
 
-  function ledgerDay(day, service) {
-    const time = Date.parse(String(day)+'T00:00:00+07:00');
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(time)||localDay(new Date(time).toISOString())!==day||day>localDay()){
-      throw new Error('Ngày giao dịch phải là ngày hợp lệ và không được ở tương lai.');
+  function ledgerDateLabel(isoDay) {
+    const [year,month,day]=isoDay.split('-');
+    return day+'/'+month+'/'+year;
+  }
+
+  function ledgerDateField(label) {
+    return input(label,'day',ledgerDateLabel(localDay()),
+      'required inputmode="numeric" placeholder="dd/mm/yyyy" autocomplete="off"');
+  }
+
+  function bindLedgerDate(form) {
+    const field=form.elements.day;
+    field.addEventListener('input',()=>{
+      const caret=field.selectionStart;
+      const digitsBefore=field.value.slice(0,caret).replace(/\D/g,'').length;
+      const digits=field.value.replace(/\D/g,'').slice(0,8);
+      const formatted=[digits.slice(0,2),digits.slice(2,4),digits.slice(4)].filter(Boolean).join('/');
+      if(formatted===field.value)return;
+      field.value=formatted;
+      let position=0,remaining=digitsBefore;
+      while(position<formatted.length&&remaining>0){
+        if(formatted[position]!=='/')remaining--;
+        position++;
+      }
+      field.setSelectionRange(position,position);
+    });
+  }
+
+  function ledgerDay(value, service, minDay=null) {
+    const parts=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(value).trim());
+    const day=parts?parts[3]+'-'+parts[2]+'-'+parts[1]:'';
+    const time=Date.parse(day+'T00:00:00+07:00');
+    if(!Number.isFinite(time)||localDay(new Date(time).toISOString())!==day||day>localDay()){
+      throw new Error('Nhập ngày hợp lệ theo dd/mm/yyyy, không được ở tương lai.');
     }
+    if(minDay&&day<minDay)throw new Error('Ngày giao dịch phải từ '+ledgerDateLabel(minDay)+' trở đi.');
     return service.timestamp.fromMillis(time);
   }
+
 
   function ledgerAmount(value, opening=false) {
     const amount=Number(value);
@@ -2542,9 +2582,10 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     const headingText=heading('Quỹ quân đoàn','Sổ thu chi dành cho Admin.',link('Tổng quan','#home','alt'));
     if(!opening){
       view.innerHTML=headingText+card('Số dư đầu kỳ','<form id="opening-fund">'+fields(
-        input('Ngày đầu kỳ','day',localDay(),'required max="'+localDay()+'"','date')+
+        ledgerDateField('Ngày đầu kỳ')+
         input('Số dư đầu kỳ (VND)','amount','','required min="-1000000000000" max="1000000000000" step="1"','number'))+
         actions(btn('Chốt số dư đầu kỳ'))+'</form>','Chốt số dư đầu kỳ trước khi ghi thu hoặc chi.');
+      bindLedgerDate(q('#opening-fund'));
       q('#opening-fund').addEventListener('submit',async event=>{
         event.preventDefault();
         const form=event.currentTarget, button=form.querySelector('button'), data=new FormData(form);
@@ -2566,9 +2607,8 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     const balance=opening.amount+totals.income-totals.expense;
     const adjusted=new Set(entries.filter(row=>row.reverses).map(row=>row.reverses));
     const minDay=localDay(opening.day.toDate().toISOString());
-    const dateAttrs='required min="'+minDay+'" max="'+localDay()+'"';
     const rows=entries.map(row=>[
-      escape(date(row.day.toDate().toISOString())),escape(kindText(row.kind)),escape(row.category),
+      escape(ledgerDateLabel(localDay(row.day.toDate().toISOString()))),escape(kindText(row.kind)),escape(row.category),
       escape(row.party),escape(row.note),'<strong class="points">'+escape(cash(row.amount))+'</strong>',
       row.reverses?badge('Bút toán đảo'):adjusted.has(row.id)?badge('Đã điều chỉnh'):
         btn('Điều chỉnh','type="button" data-fund-reverse="'+escape(row.id)+'"','alt small')
@@ -2578,12 +2618,12 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       tile('Tổng thu',cash(totals.income))+tile('Tổng chi',cash(totals.expense))+'</div>'+
       card('Ghi khoản thu hoặc chi','<form id="fund-entry">'+fields(
         select('Loại giao dịch','kind',opt('income','Thu')+opt('expense','Chi'))+
-        input('Ngày giao dịch','day',localDay(),dateAttrs,'date')+
+        ledgerDateField('Ngày giao dịch')+
         input('Số tiền (VND)','amount','','required min="1" max="1000000000000" step="1"','number')+
         input('Danh mục','category','','required maxlength="80"')+
         input('Người nộp hoặc nhận','party','','required maxlength="120"')+
         input('Nội dung','note','','required maxlength="500"'))+actions(btn('Ghi giao dịch'))+'</form>',
-        'Số dư đầu kỳ chốt ngày '+date(opening.day.toDate().toISOString())+'.')+
+        'Số dư đầu kỳ chốt ngày '+ledgerDateLabel(minDay)+'.')+
       '<div id="fund-adjust" hidden></div>'+
       card('Lịch sử thu chi',table(['Ngày','Loại','Danh mục','Người nộp hoặc nhận','Nội dung','Số tiền','Trạng thái'],
       rows,'Chưa có giao dịch.'))+'</div>';
@@ -2600,10 +2640,11 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       }finally{if(button.isConnected)button.disabled=false;}
     };
     const entry=q('#fund-entry'), id=moneyId();
+    bindLedgerDate(entry);
     entry.addEventListener('submit',event=>{
       event.preventDefault();
       void persist(entry,id,data=>({
-        kind:data.get('kind'),amount:ledgerAmount(data.get('amount')),day:ledgerDay(data.get('day'),service),
+        kind:data.get('kind'),amount:ledgerAmount(data.get('amount')),day:ledgerDay(data.get('day'),service,minDay),
         category:ledgerText(data.get('category'),'Danh mục',80),party:ledgerText(data.get('party'),'Người nộp hoặc nhận',120),
         note:ledgerText(data.get('note'),'Nội dung',500),reverses:null
       }));
@@ -2614,16 +2655,17 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       adjust.hidden=false;
       const start=localDay(original.day.toDate().toISOString());
       adjust.innerHTML=card('Điều chỉnh giao dịch','<form id="reverse-entry">'+fields(
-        input('Ngày điều chỉnh','day',localDay(),'required min="'+start+'" max="'+localDay()+'"','date')+
+        ledgerDateField('Ngày điều chỉnh')+
         input('Lý do','note','','required maxlength="500"'))+
         actions(btn('Ghi bút toán đảo')+btn('Đóng','type="button" id="close-adjust"','alt'))+'</form>',
         kindText(original.kind)+' · '+cash(original.amount)+'. Bút toán đảo được ghi riêng để giữ lịch sử.');
       q('#close-adjust').addEventListener('click',()=>{adjust.hidden=true;});
       const form=q('#reverse-entry');
+      bindLedgerDate(form);
       form.addEventListener('submit',event=>{
         event.preventDefault();
         void persist(form,'rev-'+original.id,data=>({
-          kind:original.kind==='income'?'expense':'income',amount:original.amount,day:ledgerDay(data.get('day'),service),
+          kind:original.kind==='income'?'expense':'income',amount:original.amount,day:ledgerDay(data.get('day'),service,start),
           category:'Điều chỉnh',party:original.party,note:ledgerText(data.get('note'),'Lý do',500),reverses:original.id
         }));
       });
