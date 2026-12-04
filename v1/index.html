@@ -1103,9 +1103,9 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     return Number.isFinite(parsed) ? new Date(parsed).toISOString() : null;
   }
 
-  function eventFields(event) {
+  function eventFields(event,requireStart=true) {
     return '<div class="fields event-fields">' + input('Tên sự kiện', 'name', event?.name, 'required maxlength="120"') +
-      input('Bắt đầu (giờ Việt Nam)', 'startsAt', localTime(event?.startsAt), 'required', 'datetime-local') +
+      input('Bắt đầu (giờ Việt Nam)', 'startsAt', localTime(event?.startsAt), requireStart?'required':'', 'datetime-local') +
       input('Hạn đăng ký (giờ Việt Nam)', 'deadline', localTime(event?.deadline), '', 'datetime-local') +
       input('Số chỗ tối đa', 'capacity', event?.capacity, 'min="1" max="'+(offlineUse?100000:1000)+'" step="1" placeholder="Không giới hạn"', 'number') + '</div>' +
       '<label class="field actions">Nội dung hoặc yêu cầu tham gia<textarea name="description" rows="3" maxlength="600">' +
@@ -1154,10 +1154,11 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
   const eventIdValid=id=>/^evt-[a-f0-9]{24}$/.test(id);
   const onlineEvent=snapshot=>({ id:snapshot.id,...snapshot.data() });
   const stampText=stamp=>date(stamp?.toDate()?.toISOString(),true);
+  const onlineEventTime=event=>event.startsAt?.toMillis()??event.createdAt?.toMillis()??0;
   function onlineStatus(event) {
     if(event.published===false)return 'draft';
     if(!event.open)return 'closed';
-    if(event.deadline.toMillis()<=Date.now())return 'expired';
+    if(event.deadline&&event.deadline.toMillis()<=Date.now())return 'expired';
     if(event.capacity!==null&&event.count>=event.capacity)return 'full';
     return 'open';
   }
@@ -1204,8 +1205,8 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       const fields=document?.fields;
       if(!eventIdValid(id)||!fields)return [];
       const startsAt=stamp(fields.startsAt?.timestampValue),deadline=stamp(fields.deadline?.timestampValue);
-      if(!startsAt||!deadline)return [];
-      return [{id,startsAt,deadline,name:fields.name?.stringValue||'Sự kiện',
+      const createdAt=stamp(fields.createdAt?.timestampValue);
+      return [{id,startsAt,deadline,createdAt,name:fields.name?.stringValue||'Sự kiện',
         open:fields.open?.booleanValue===true,published:true,
         count:Number(fields.count?.integerValue??0),
         capacity:fields.capacity?.integerValue==null?null:Number(fields.capacity.integerValue)}];
@@ -1218,7 +1219,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     let unsubscribe;
     const request=new AbortController();
     const draw=list=>{
-      list.sort((a,b)=>b.startsAt.toMillis()-a.startsAt.toMillis());
+      list.sort((a,b)=>onlineEventTime(b)-onlineEventTime(a));
       view.innerHTML=heading(title,'Chọn sự kiện để xem lịch và đăng ký.',
         signedMember?link('Hồ sơ của tôi','#home','alt'):'')+
         card('Sự kiện của quân đoàn',list.length?eventRows(list,joinHref):
@@ -1257,7 +1258,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
 
   function eventRows(list,href) {
     return '<div class="list">'+list.map(event=>'<a class="list-item" href="'+href(event.id)+'">'+
-      '<div><strong>'+escape(event.name)+'</strong><br><small>'+escape(stampText(event.startsAt))+' · '+
+      '<div><strong>'+escape(event.name)+'</strong><br><small>'+escape(event.startsAt?stampText(event.startsAt):'Chưa chốt lịch')+' · '+
       event.count+' lượt</small></div>'+onlineBadge(event)+'</a>').join('')+'</div>';
   }
 
@@ -1275,8 +1276,8 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       return ()=>{
         view.innerHTML=heading(event.name,'Đăng ký tham gia bằng ID game của chính anh.',link('Các sự kiện chung',sharedRoute,'alt'))+
           '<div class="stack">'+card('',onlineBadge(event)+
-            '<p class="muted actions">Bắt đầu · '+escape(stampText(event.startsAt))+'</p>'+
-            '<p class="muted">Hạn đăng ký · '+escape(stampText(event.deadline))+'</p>'+
+            '<p class="muted actions">Bắt đầu · '+escape(event.startsAt?stampText(event.startsAt):'Chưa công bố')+'</p>'+
+            '<p class="muted">Hạn đăng ký · '+escape(event.deadline?stampText(event.deadline):'Đến khi ban tổ chức đóng đăng ký')+'</p>'+
             '<p id="joined-count" class="muted">Đã đăng ký · '+event.count+(event.capacity===null?'':'/'+event.capacity)+'</p>'+
             (event.description?'<p class="actions event-notes">'+escape(event.description)+'</p>':''))+
           card('Tự đăng ký',savedReceipt==='local'?'<p class="hint">Đã đăng ký từ trình duyệt này.</p>':receipt?.status==='registered'?'<p class="hint">Đã đăng ký · ID '+escape(receipt.gameId)+'</p>':(receipt?.status==='canceled'?'<p class="hint warn">Ban tổ chức đã hủy lượt trước.</p>':'')+(status==='open'?'<form id="self-register">'+input('ID game','gameId',signedMember?.id || '', 'required inputmode="numeric" pattern="[0-9]{1,24}" maxlength="24"'+(signedMember?' readonly':''))+
@@ -1331,8 +1332,8 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
   const receiptId=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),byte=>byte.toString(16).padStart(2,'0')).join('');
 
   function sharedEventForm(event) {
-    const editable=event?{...event,startsAt:event.startsAt.toDate().toISOString(),deadline:event.deadline.toDate().toISOString()}:null;
-    return '<form id="event-editor">'+eventFields(editable)+actions(btn(event?'Lưu thay đổi':'Tạo bản nháp'))+'</form>';
+    const editable=event?{...event,startsAt:event.startsAt?.toDate().toISOString(),deadline:event.deadline?.toDate().toISOString()}:null;
+    return '<form id="event-editor">'+eventFields(editable,!event||Boolean(event.startsAt))+actions(btn(event?'Lưu thay đổi':'Tạo bản nháp'))+'</form>';
   }
 
   function bindSharedEvent(service,event) {
@@ -1344,18 +1345,18 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
         const name=String(data.get('name')).trim(), startsAt=eventTime(data.get('startsAt'));
         const deadline=eventTime(data.get('deadline'))||startsAt;
         const capacity=data.get('capacity')?Number(data.get('capacity')):null;
-        if(!name||!startsAt||Date.parse(deadline)>Date.parse(startsAt)) throw new Error('Nhập tên và thời gian hợp lệ. Hạn đăng ký phải trước hoặc bằng giờ bắt đầu.');
+        if(!name||(!event||event.startsAt||data.get('startsAt')||data.get('deadline'))&&!startsAt||Date.parse(deadline)>Date.parse(startsAt)) throw new Error('Nhập tên và thời gian hợp lệ. Hạn đăng ký phải trước hoặc bằng giờ bắt đầu.');
         if(capacity!==null&&(!Number.isInteger(capacity)||capacity<1||capacity>1000))throw new Error('Số chỗ phải từ 1 đến 1000.');
         const id=event?.id||'evt-'+receiptId().slice(0,24);
         const ref=service.events.doc(id);
-        const attrs={name,description:String(data.get('description')).trim(),startsAt:service.timestamp.fromDate(new Date(startsAt)),deadline:service.timestamp.fromDate(new Date(deadline)),capacity};
+        const attrs={name,description:String(data.get('description')).trim(),startsAt:startsAt?service.timestamp.fromDate(new Date(startsAt)):null,deadline:deadline?service.timestamp.fromDate(new Date(deadline)):null,capacity};
         if(event){
           await service.db.runTransaction(async tx=>{
             const current=(await tx.get(ref)).data();
             if(!current)throw new Error('Sự kiện không còn tồn tại.');
             if(capacity!==null&&current.count>capacity)throw new Error('Số chỗ không thể ít hơn số lượt đã đăng ký.');
             if(['name','description','capacity','published','open'].some(key=>current[key]!==event[key])||
-              !current.startsAt.isEqual(event.startsAt)||!current.deadline.isEqual(event.deadline))throw new Error('Sự kiện đã được sửa ở nơi khác. Mở lại trước khi lưu.');
+              current.startsAt?.toMillis()!==event.startsAt?.toMillis()||current.deadline?.toMillis()!==event.deadline?.toMillis())throw new Error('Sự kiện đã được sửa ở nơi khác. Mở lại trước khi lưu.');
             tx.update(ref,attrs);
           });
         }else{
@@ -1393,7 +1394,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     const old=localEventDrafts.filter(event=>!known.has(event.id));
     view.innerHTML=heading('Sự kiện','Tạo, công bố và quản lý đăng ký của quân đoàn.',link('Tạo sự kiện','#event/new'))+
       '<div class="stack">'+card('Lịch sự kiện',current.length?eventRows(current,organizerHref):
-        empty('Chưa có sự kiện mới. Tạo sự kiện rồi chọn Công bố và mở đăng ký để thành viên nhìn thấy.'))+
+        empty('Anh có thể tạo sự kiện mới hoặc mở lại một sự kiện lưu trữ để thành viên đăng ký.'))+
       (archived.length?card('Sự kiện lưu trữ',eventRows(archived,organizerHref)):'')+
       (old.length?card('Bản nháp cũ trên thiết bị',old.map(event=>'<div class="list-item">'+escape(event.name)+
         btn('Nhập bản nháp','type="button" data-import-event="'+event.id+'"','alt small')+'</div>').join('')):'')+'</div>';
@@ -1414,14 +1415,32 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       [escape(names[memberId]||memberId),escape(memberId),escape(stampText(entry.at)),
         event.archived?'':btn('Hủy lượt','type="button" data-shared-cancel="'+escape(memberId)+'"','alt small')]);
     view.innerHTML=heading(event.name,'',back)+'<div class="stack">'+
-      card('Trạng thái',onlineBadge(event)+(event.archived?'<p class="muted actions">'+escape(event.description)+'</p>':actions(event.published===false?
+      card('Trạng thái',onlineBadge(event)+(event.archived?'<p class="muted actions">'+escape(event.description)+'</p>'+actions(btn('Mở lại đăng ký','id="reopen-archive"')):actions(event.published===false?
         btn('Công bố và mở đăng ký','id="toggle-shared"'):
         btn(event.open?'Đóng đăng ký':'Mở đăng ký','id="toggle-shared"','alt')+link('Mở trang đăng ký',joinHref(id),'alt'))+
         (event.published===false?'':input('Link đăng ký','join-url',url.href,'readonly id="online-link"')+
           actions(btn('Sao chép link','id="copy-join"','alt')))))+
-      (event.archived?'':card('Thông tin sự kiện',sharedEventForm(event),'Nếu bỏ trống hạn đăng ký, chương trình nhận đăng ký đến giờ bắt đầu.'))+
+      (event.archived?'':card('Thông tin sự kiện',sharedEventForm(event),'Nếu đã chọn giờ bắt đầu, hạn đăng ký mặc định là giờ đó. Khi chưa có lịch, Admin có thể đóng đăng ký thủ công.'))+
       card('Danh sách đăng ký · '+rows.length,table(['Thành viên','ID game','Lúc đăng ký','Thao tác'],rows,'Chưa có lượt đăng ký.'))+'</div>';
-    if(event.archived)return;
+    if(event.archived){
+      q('#reopen-archive').onclick=async e=>{
+        const button=e.currentTarget;
+        if(!await confirmAction('Mở lại đăng ký?','Giữ các lượt đã có. Thành viên có thể đăng ký ngay, lịch thi đấu bổ sung sau.','Mở đăng ký',true))return;
+        button.disabled=true;
+        try{
+          await service.db.runTransaction(async tx=>{
+            const ref=service.events.doc(id);
+            const current=(await tx.get(ref)).data();
+            if(!current?.archived)throw new Error('Sự kiện đã được mở ở thiết bị khác.');
+            tx.update(ref,{archived:false,published:true,open:true,startsAt:null,deadline:null,
+              description:current.description.startsWith('Sự kiện lưu trữ.')?'Lịch thi đấu sẽ được ban tổ chức thông báo sau.':current.description});
+          });
+          route();notice('Đã mở đăng ký và giữ các lượt đã có.');
+        }catch(error){notice(error.message,true);}
+        finally{button.disabled=false;}
+      };
+      return;
+    }
     bindSharedEvent(service,event);
     q('#copy-join')?.addEventListener('click',async()=>{
       try{await navigator.clipboard.writeText(url.href);notice('Đã sao chép link đăng ký.');}
@@ -1434,7 +1453,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
         await service.db.runTransaction(async tx=>{
           const ref=service.events.doc(id), current=(await tx.get(ref)).data();
           if(current.open!==event.open||current.published!==event.published)throw new Error('Trạng thái đã đổi. Mở lại sự kiện để xem.');
-          if(!current.open&&current.deadline.toMillis()<=Date.now())throw new Error('Cập nhật hạn đăng ký trước khi mở.');
+          if(!current.open&&current.deadline&&current.deadline.toMillis()<=Date.now())throw new Error('Cập nhật hạn đăng ký trước khi mở.');
           tx.update(ref,{published:true,open:!current.open});
         });
         route();notice(event.open?'Đã đóng đăng ký.':'Đã mở đăng ký cho thành viên.');
