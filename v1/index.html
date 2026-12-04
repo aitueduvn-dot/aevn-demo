@@ -72,7 +72,8 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     rareTimed: { label: 'Quý hiếm có thời hạn', max: 5, points: 10 },
     rare: { label: 'Quý hiếm không thời hạn', max: 5, points: 5 },
     specialTimed: { label: 'Đặc biệt có thời hạn', max: 3, points: 3 },
-    special: { label: 'Đặc biệt không thời hạn', max: 3, points: 1 }
+    special: { label: 'Đặc biệt không thời hạn', max: 3, points: 1 },
+    secret: { label: 'Bí Tàng', max: 10, points: 3 }
   };
   const groupKeys = Object.keys(groups);
   const sides = { thuc: 'Thục', ngo: 'Ngô', nguy: 'Ngụy', quan: 'Quần hùng' };
@@ -87,7 +88,8 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     ['Thủ Tuế Niên Thú', 'Sách lưu niệm', 'Chiêu Tài Thiên Lộc', 'Càn Khôn Linh', 'Mã Đạp Phi Yến', 'Tứ Thần Vân Khí Đồ'],
     ['Hiên Viên Kiếm', 'Cửu Đỉnh', 'Tuỳ Hầu Châu', 'Hoà Thị Bích', 'Thập nhị đồng nhân', 'Sơn Hà Xã Tắc Đồ', 'Việt Vương Bát Kiếm', 'Xe hướng dẫn', 'Quắc Quý Tử Bạch Bàn', 'Thác Kim Bàn Long Kiếm', 'Mặt thần thân chim', 'Long Ngọc', 'Hoàng Ngọc Hồ Lô', 'Vũ Văn Đồng Phượng Đăng'],
     ['Đèn Lồng Nguyên Tiêu', 'Tích Tà Tiễn Pháo', 'Thước Sắt Khảm Vàng', 'Ngọc Nhẫn Giáo'],
-    ['Nỏ đồng', 'Xe bốn bánh Võ Hầu', 'Ngũ Cầm Hí Phổ', 'Binh pháp 24 cuốn', 'Thái Công Lục Thao', 'Triệu Trâu điền', 'Thanh Đồng Băng Giám', 'Bát Diện Hán Kiếm', 'Du Châu Toán Bàn', 'Hoàn thủ đao', 'Huệ Văn Quan', 'Đồng Hổ Phù', 'Xe phát đá', 'Tân Đình Hậu', 'Trời xanh đã tận', 'Khua chiêng gỗ trống', 'Thuyền bè Đông Ngô', 'Lạc Dương Chung Đỉnh', 'Thiên tướng quân ấn', 'Trang Tử Thuyết Kiếm', 'Đồng Qua Đông Ngô', 'Ngọc Châu Long']
+    ['Nỏ đồng', 'Xe bốn bánh Võ Hầu', 'Ngũ Cầm Hí Phổ', 'Binh pháp 24 cuốn', 'Thái Công Lục Thao', 'Triệu Trâu điền', 'Thanh Đồng Băng Giám', 'Bát Diện Hán Kiếm', 'Du Châu Toán Bàn', 'Hoàn thủ đao', 'Huệ Văn Quan', 'Đồng Hổ Phù', 'Xe phát đá', 'Tân Đình Hậu', 'Trời xanh đã tận', 'Khua chiêng gỗ trống', 'Thuyền bè Đông Ngô', 'Lạc Dương Chung Đỉnh', 'Thiên tướng quân ấn', 'Trang Tử Thuyết Kiếm', 'Đồng Qua Đông Ngô', 'Ngọc Châu Long'],
+    ['Trạm Lô Kiếm', 'Lư Kim Đường']
   ];
   const normalize = value => String(value ?? '').normalize('NFD').replace(/\p{M}/gu, '').replace(/[đĐ]/g, 'd').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const treasureId = name => normalize(name).replace(/ /g, '-');
@@ -111,6 +113,15 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     };
   }
 
+  function ensureSecretTreasures(rules, catalog) {
+    if (!rules?.groups || !Array.isArray(catalog) || Object.hasOwn(rules.groups,'secret')) return;
+    rules.groups.secret=clone(groups.secret);
+    for (const name of lists.at(-1)) {
+      const id=treasureId(name);
+      if (!catalog.some(item=>item.id===id||normalize(item.name)===normalize(name))) catalog.push({id,name,group:'secret'});
+    }
+  }
+
   function emptyMember() {
     return { id: '', name: '', level: null, classId: null, updatedAt: null, holes: {}, military: {}, history: [], legacy: null };
   }
@@ -131,7 +142,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     const rare = round(breakdown.rare + breakdown.rareTimed);
     const special = round(breakdown.special + breakdown.specialTimed);
     const army = round(Object.values(military).reduce((sum, value) => sum + value, 0));
-    return { ...breakdown, military, rare, special, army, total: round(rare + special + army) };
+    return { ...breakdown, byGroup:breakdown, military, rare, special, army, total:round(rare+special+breakdown.secret+army) };
   }
 
   function coverage(member, state) {
@@ -147,11 +158,11 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       const aggregate = member.legacy?.aggregates?.[key];
       if (!finite(aggregate, 0, 1000000000)) continue;
       const hasMissing = state.catalog.some(item => item.group === key && !Object.hasOwn(member.holes, item.id));
-      if (hasMissing) result[key] = Math.max(result[key], aggregate * state.rules.groups[key].points);
+      if (hasMissing) result.byGroup[key] = Math.max(result.byGroup[key], aggregate * state.rules.groups[key].points);
     }
-    result.rare = round(result.rare + result.rareTimed);
-    result.special = round(result.special + result.specialTimed);
-    result.calculated = round(result.rare + result.special + result.army);
+    result.rare = round(result.byGroup.rare + result.byGroup.rareTimed);
+    result.special = round(result.byGroup.special + result.byGroup.specialTimed);
+    result.calculated = round(result.rare + result.special + result.secret + result.army);
     const hasSavedUpdate = savingUpdate || member.history.some(row =>
       ['Nhập từ ảnh đã xác nhận', 'Cập nhật thủ công'].includes(row.reason));
     result.fromFirebase = !hasSavedUpdate && !available.complete && finite(member.legacy?.oldScore, 0, Number.MAX_SAFE_INTEGER);
@@ -208,6 +219,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
   function validate(state) {
     required(state?.schema === 1 && Array.isArray(state.members) && Array.isArray(state.catalog), 'Tệp không đúng cấu trúc sao lưu AEVN V1.');
     validateEvents(state);
+    ensureSecretTreasures(state.rules,state.catalog);
     required(integer(state.rules?.staleDays, 1, 365), 'Số ngày nhắc cập nhật phải từ 1 đến 365.');
     for (const key of groupKeys) {
       const rule = state.rules?.groups?.[key];
@@ -454,6 +466,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     ]
   };
   const fingerprints = {"G":[["Hiên Viên Kiếm","ff55f008c03e00f3038f4c3f31fe8772"],["Cửu Đỉnh","ff55e3f47a83573d04e9177dc0e88a03"],["Tuỳ Hầu Châu","fe05e22002aa05fa69e23c2315ff0cfa"],["Hoà Thị Bích","ff01f0b843ce0f7e3a8237c2329717cf"],["Thập nhị đồng nhân","f2a5ccb837fe8cf3b776a6a2f2678233"],["Thủ Tuế Niên Thú","f385cc217d783c182e1e31de0c83323f"],["Sơn Hà Xã Tắc Đồ","fe01c399028e44f233f797a0ddf308cc"],["Việt Vương Bát Kiếm","ff01a0cc73b118dccde425f339c20c8e"],["Sách lưu niệm","ff50f00ac05f023c77b035c3e21f331f"],["Xe hướng dẫn","fdd5f0a11fe89776bd86e8378ca3a0e2"],["Quắc Quý Tử Bạch Bàn","ff55f880817ff88cff352ca8e0fc3ea2"],["Thác Kim Bàn Long Kiếm","ff54f9c3ec0fa03c80fc8ee033808e22"],["Chiêu Tài Thiên Lộc","ff55f02d857c3028d7c7e076a220333f"],["Mặt thần thân chim","ff45ef3078c31e0fc8df5ede27a3220e"],["Long Ngọc","ff25f0e8c3280c5e670f32df17cf17fe"],["Càn Khôn Linh","fb75ceb173841fa08de8887fa22003ce"],["Hoàng Ngọc Hồ Lô","ff21f03cc1a70ce32a3b33fa1fce0c3e"],["Mã Đạp Phi Yến","fe35d3e1cca20a8f07f63a835e8f832e"],["Vũ Văn Đồng Phượng Đăng","f675d7a1d5a80df22a0a117d083803a2"],["Tứ Thần Vân Khí Đồ","ee7537a0b0078178d53dd4bdc3e8f33c"]],"P":[["Nỏ đồng","f775fd91a8d95fcce870378da1fca222"],["Xe bốn bánh Võ Hầu","fe3585f1ec70f20827dca5c0a88da8f1"],["Ngũ Cầm Hí Phổ","e22505e15de81d681d7b85dea1a3a98e"],["Binh pháp 24 cuốn","ea754a801f2a0c2e3d777487717e2037"],["Thái Công Lục Thao","f275c721457c262231df23dd1e069c20"],["Triệu Trâu điền","fe25d7a0c57f28fb3d1fe9e088788a02"],["Thanh Đồng Băng Giám","fce5c22101de5ddf0a8c07731f758a00"],["Bát Diện Hán Kiếm","ff54ffd3eccdaa381cd00f00f28888a2"],["Du Châu Toán Bàn","ff55f0e8ca23830b283837fcf03083e2"],["Hoàn thủ đao","ff55eed576d4a68071c0aa31aa8ca822"],["Huệ Văn Quan","da37da77de2483b487f4a964ac30a8a2"],["Đồng Hổ Phù","ea7577d5cea1823a0f131dccacc8aa22"],["Xe phát đá","ff3571c5ec64a331a38688f0de870670"],["Tân Đình Hậu","ff75ffc8ec4faa08a89c83c05e802822"],["Trời xanh đã tận","f755ea9562801078c723a87fa88caa02"],["Khua chiêng gỗ trống","e0d577c1e20ca19e808887fc21f0aa32"],["Thuyền bè Đông Ngô","fe45f22080a687b777fc7ab0ea801ff2"],["Đèn Lồng Nguyên Tiêu","fe15f1c1ce28326c1736a1e30f5cac06"],["Lạc Dương Chung Đỉnh","df558881d77d1d3c1dfc993888282828"],["Thiên tướng quân ấn","fe5de28557e01c7cc317cff338c0aa00"],["Trang Tử Thuyết Kiếm","f765bc21e1fcde3e733e50d705f01fa2"],["Đồng Qua Đông Ngô","f775fd75e80387dc724caa0caaa0a882"],["Ngọc Châu Long","f635f291c28881781e788e1c873c817e"],["Tích Tà Tiễn Pháo","f735f4f1e6cca33f873ca8e08f7ca744"],["Thước Sắt Khảm Vàng","f775ff81ec18a88ca0f0a2c0b75cac44"],["Ngọc Nhẫn Giáo","f770ff03ec0fa0ffa1fc8b300c5c3646"]]};
+  fingerprints.S=[['Trạm Lô Kiếm','3c83a158280dfc38f0cd873cf8e8caa0'],['Lư Kim Đường','3883833c0ce3ff38dc8ca3b2ccc0c34c']];
   const sockets = {
     G: [[88,16],[157,67],[132,144],[47,144],[19,67]],
     P: [[88,16],[157,103],[19,103]]
@@ -603,13 +616,62 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     return green/count;
   }
 
+  function cropGameStrip(image) {
+    if(image.width>=image.height)return image;
+    const factor=Math.min(1,640/image.width);
+    const frame=makeCanvas(Math.round(image.width*factor),Math.round(image.height*factor));
+    const context=frame.getContext('2d',{willReadFrequently:true});
+    context.drawImage(image,0,0,frame.width,frame.height);
+    const {data}=context.getImageData(0,0,frame.width,frame.height);
+    let longest=null,run=null;
+    for(let y=0;y<frame.height;y++){
+      let bright=0;
+      for(let i=1;i<=12;i++){
+        const at=4*(y*frame.width+Math.floor(frame.width*i/13));
+        if(Math.max(data[at],data[at+1],data[at+2])>45)bright++;
+      }
+      if(bright<6)continue;
+      if(!run||y-run.end>4)run={top:y,end:y};
+      else run.end=y;
+      if(!longest||run.end-run.top>longest.end-longest.top)longest=run;
+    }
+    if(!longest)return image;
+    const height=longest.end-longest.top+1,ratio=frame.width/height;
+    if(ratio<1.85||ratio>2.5)return image;
+    const strip=makeCanvas(frame.width,height);
+    strip.getContext('2d').drawImage(frame,0,longest.top,frame.width,height,0,0,frame.width,height);
+    return strip;
+  }
+
+  function secretCards(data) {
+    const matches=cols.slice(0,2).map(x=>{
+      let best=null;
+      for(let y=146;y<=172;y+=5){
+        const candidate=matchIcon(data,x,y,'S');
+        if(candidate&&(!best||candidate.gap<best.gap))best=candidate;
+      }
+      return best&&{...best,x};
+    });
+    if(matches.some(card=>!card||card.gap>23)||matches[0].name===matches[1].name)return [];
+    return matches.flatMap(card=>{
+      const sockets=[[88,20],[130,36],[153,71],[156,113],[130,150],[88,160],[46,149],[19,114],[17,70],[45,35]]
+        .map(([x,y])=>greenRatio(data,card.x+x,card.y+y));
+      if(sockets.some(ratio=>ratio>=0.08&&ratio<0.22))return [];
+      return [{name:card.name,kind:'S',count:sockets.filter(ratio=>ratio>=0.22).length}];
+    });
+  }
+
+
   function cardsFrom(image) {
+    image=cropGameStrip(image);
     const ratio = image.width/image.height;
     if (ratio < 1.85 || ratio > 2.50) return null;
     const sheet = makeCanvas(width,height);
     const ctx = sheet.getContext('2d',{willReadFrequently:true});
     ctx.drawImage(image,0,0,width,height);
     const { data } = ctx.getImageData(0,0,width,height);
+    const secret=secretCards(data);
+    if(secret.length)return {sheet,cards:secret};
     const rows = findRows(data);
     if (!rows.length) return { sheet, cards:[] };
     const cards = [];
@@ -666,6 +728,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
 
   async function treasureScan(sheet,cards,catalog,ocr) {
     const catalogNames=new Set(catalog.map(item=>item.name));
+    if(cards[0]?.kind==='S')return {holes:Object.fromEntries(cards.filter(tile=>catalogNames.has(tile.name)).map(tile=>[tile.name,tile.count]))};
     for(const tile of cards) if(tile.name&&!catalogNames.has(tile.name)) tile.name=null;
     if(cards.every(tile=>tile.name)) return {holes:Object.fromEntries(cards.map(tile=>[tile.name,tile.count]))};
     const atlas=makeCanvas(660,cards.length*90);
@@ -1333,7 +1396,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
 
   function sharedEventForm(event) {
     const editable=event?{...event,startsAt:event.startsAt?.toDate().toISOString(),deadline:event.deadline?.toDate().toISOString()}:null;
-    return '<form id="event-editor">'+eventFields(editable,!event||Boolean(event.startsAt))+actions(btn(event?'Lưu thay đổi':'Tạo bản nháp'))+'</form>';
+    return '<form id="event-editor">'+eventFields(editable)+actions(btn(event?'Lưu thay đổi':'Tạo và mở đăng ký'))+'</form>';
   }
 
   function bindSharedEvent(service,event) {
@@ -1343,9 +1406,17 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       button.disabled=true;
       try{
         const name=String(data.get('name')).trim(), startsAt=eventTime(data.get('startsAt'));
-        const deadline=eventTime(data.get('deadline'))||startsAt;
+        const deadline=data.get('deadline')?eventTime(data.get('deadline')):startsAt;
         const capacity=data.get('capacity')?Number(data.get('capacity')):null;
-        if(!name||(!event||event.startsAt||data.get('startsAt')||data.get('deadline'))&&!startsAt||Date.parse(deadline)>Date.parse(startsAt)) throw new Error('Nhập tên và thời gian hợp lệ. Hạn đăng ký phải trước hoặc bằng giờ bắt đầu.');
+        if(!name||!startsAt||!deadline)throw new Error('Nhập tên và ngày giờ hợp lệ.');
+        if(Date.parse(deadline)>Date.parse(startsAt)){
+          form.elements.deadline.focus();
+          throw new Error('Hạn đăng ký đang sau giờ bắt đầu. Đổi giờ bắt đầu sang muộn hơn hoặc chọn hạn đăng ký sớm hơn.');
+        }
+        if(!event&&Date.parse(deadline)<=Date.now()){
+          form.elements[data.get('deadline')?'deadline':'startsAt'].focus();
+          throw new Error('Chọn hạn đăng ký trong tương lai để thành viên có thể đăng ký ngay.');
+        }
         if(capacity!==null&&(!Number.isInteger(capacity)||capacity<1||capacity>1000))throw new Error('Số chỗ phải từ 1 đến 1000.');
         const id=event?.id||'evt-'+receiptId().slice(0,24);
         const ref=service.events.doc(id);
@@ -1361,11 +1432,11 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
           });
         }else{
           const batch=service.db.batch();
-          batch.set(ref,{...attrs,published:false,open:false,count:0,createdAt:service.value.serverTimestamp()});
+          batch.set(ref,{...attrs,published:true,open:true,count:0,createdAt:service.value.serverTimestamp()});
           batch.set(service.signups.doc(id),{lastId:'',entries:{}});
           await batch.commit();
         }
-        go(organizerHref(id));notice(event?'Đã lưu thay đổi trên Firebase.':'Đã tạo bản nháp trên Firebase.');
+        go(organizerHref(id));notice(event?'Đã lưu thay đổi trên Firebase.':'Đã công bố sự kiện và mở đăng ký chính thức.');
       }catch(error){notice(error.message,true);}
       finally{button.disabled=false;}
     };
@@ -1491,7 +1562,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       if(!await organizerUser(service))return ()=>renderOrganizerLogin();
       if(id==='new')return ()=>{
         view.innerHTML=heading('Tạo sự kiện','',link('Danh sách sự kiện','#events','alt'))+
-          card('Thông tin sự kiện',sharedEventForm(null),'Nếu bỏ trống hạn đăng ký, chương trình nhận đăng ký đến giờ bắt đầu.');
+          card('Thông tin sự kiện',sharedEventForm(null),'Sự kiện sẽ mở đăng ký ngay khi tạo. Nếu để trống hạn đăng ký, hệ thống dùng giờ bắt đầu.');
         bindSharedEvent(service,null);
       };
       if(!id){
@@ -1625,7 +1696,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
   function rankings() {
     view.innerHTML = heading('Xếp hạng', 'Điểm được tính lại sau mỗi lần chốt cập nhật.') +
       '<div class="stack">' + card('', fields(select('Hệ chính', 'filter', classOptions('', 'Tất cả các hệ') + opt('unknown', 'Chưa rõ hệ')) +
-        select('Sắp xếp theo', 'order', opt('total', 'Tổng điểm') + opt('rare', 'Quý hiếm') + opt('special', 'Đặc biệt') +
+        select('Sắp xếp theo', 'order', opt('total', 'Tổng điểm') + opt('rare', 'Quý hiếm') + opt('special', 'Đặc biệt') + opt('secret','Bí Tàng') +
           opt('army', 'Quân bị') + opt('date', 'Ngày cập nhật')))) +
       card('Bảng xếp hạng', '<div id="ranking"></div>',offlineUse?'':'Hồ sơ chưa chốt có thể dùng điểm Firebase gốc. Hồ sơ đã chốt được xếp theo điểm V1, kể cả khi còn thiếu chi tiết.') + '</div>';
     const filter = q('select[name=filter]', view), order = q('select[name=order]', view);
@@ -1636,10 +1707,10 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
         .sort((a, b) => key === 'date'
           ? (Date.parse(b.member.updatedAt || 0) || 0) - (Date.parse(a.member.updatedAt || 0) || 0) || byHighest(a, b)
           : b.result[key] - a.result[key] || byHighest(a, b));
-      q('#ranking', view).innerHTML = table(['Hạng', 'Thành viên', 'Hệ', 'Quý hiếm', 'Đặc biệt', 'Quân bị', 'Tổng', 'Cập nhật'],
+      q('#ranking', view).innerHTML = table(['Hạng', 'Thành viên', 'Hệ', 'Quý hiếm', 'Đặc biệt', 'Bí Tàng', 'Quân bị', 'Tổng', 'Cập nhật'],
         roster.map(({member, result, availability}, index) => [
           index + 1, '<a href="' + memberHref(member.id) + '">' + escape(member.name) + '</a>' + (result.fromFirebase ? '<br>'+badge('Điểm Firebase') : availability.complete ? '' : '<br>' + badge('Tạm tính')),
-          escape(classText(member)), amount(result.rare), amount(result.special), amount(result.army),
+          escape(classText(member)), amount(result.rare), amount(result.special), amount(result.secret), amount(result.army),
           '<strong class="points">' + amount(result.total) + '</strong>', escape(date(member.updatedAt))
         ]));
     };
@@ -1694,7 +1765,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       badge('Tạm tính · ' + availability.missingTreasures + ' bảo vật, ' + availability.missingMilitary + ' chỉ số còn thiếu');
     for (const key of D.groupKeys) {
       const cell = q('[data-group-score="' + key + '"]');
-      if (cell) cell.textContent = amount(result[key]) + ' đ';
+      if (cell) cell.textContent = amount(result.byGroup[key]) + ' đ';
     }
     q('#army-points').textContent = amount(result.army) + ' điểm';
   }
