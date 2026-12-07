@@ -32,7 +32,7 @@ input:not([type=checkbox]), select,textarea{width:100%;min-width:0;min-height:44
 .list{display:grid;gap:0}.list-item{padding:11px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;align-items:center;min-width:0}.list-item:last-child{border-bottom:0}.person{display:flex;gap:10px;align-items:center;min-width:0}.avatar{width:37px;height:37px;flex:none;display:grid;place-items:center;border:1px solid #60506b;border-radius:11px;background:#382842;color:var(--gold);font-weight:790}.person strong,.person small{display:block;overflow-wrap:anywhere}.points{color:var(--gold);font-size:1.03rem;white-space:nowrap;font-variant-numeric:tabular-nums}.points-big{font-size:clamp(2.3rem,10vw,4rem);line-height:1;color:var(--gold);font-variant-numeric:tabular-nums;font-weight:850;letter-spacing:-.06em}.group{border:1px solid var(--line);border-radius:12px;overflow:hidden}.group>summary{cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 13px;font-weight:720;background:#261d34;list-style:none}.group>summary::before{content:"＋";color:var(--gold)}.group[open]>summary::before{content:"−"}.group>summary .title{margin-right:auto}.group-body{padding:0 12px 12px}.treasure-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}.treasure-row:last-of-type{border-bottom:0}.treasure-caption{flex:1 1 142px}.treasure-caption strong,.treasure-caption small{display:block}.sockets{display:flex;gap:2px;flex-wrap:wrap}.socket{width:35px;height:40px;display:grid;place-items:center;border:0;background:transparent;padding:0;color:#a9979d}.socket::before{content:"";width:20px;height:20px;border-radius:50%;border:1px solid #80624d;background:#332420;box-shadow:inset 0 1px 6px #130d10}.socket.on::before{border-color:#89e8a9;background:radial-gradient(circle at 35% 27%,#a0f0b8,#30bf72 37%,#194b3d 74%);box-shadow:0 0 8px #3dbf704a}.socket:hover::before{border-color:var(--gold)}.socket[aria-pressed=true]{color:var(--green)}
 .scroll{overflow:auto}table{border-collapse:collapse;width:100%;font-size:.88rem}th,td{padding:10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}th{background:#282034;color:#e2d4ed;white-space:nowrap}td:first-child{white-space:nowrap}td a{color:var(--gold)}tr:last-child td{border-bottom:0}
 .notice{padding:11px 13px;margin-bottom:12px;border:1px solid #3d6a54;background:#19382f;color:#c7f6da;border-radius:11px;white-space:pre-line}.notice.error,.hint.warn{background:#402632;color:#ffccbd;border-color:#73404e}.hint{padding:11px 13px;border:1px solid #544263;border-radius:10px;background:#251e33;color:var(--muted);font-size:.88rem}.hint p+p{margin-top:5px}.scan-preview{display:flex;gap:8px;overflow:auto;margin-top:10px}.scan-preview img{width:105px;height:76px;object-fit:contain;background:#1b1524;border:1px solid var(--line);border-radius:8px}.review-row{display:grid;grid-template-columns:auto minmax(105px,1fr) minmax(90px,.65fr);gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.review-row input,.review-row select{min-height:42px}.change.up{color:var(--green)}.change.down{color:var(--danger)}
-.bottom{position:fixed;z-index:10;bottom:0;left:0;right:0;background:#15101fee;border-top:1px solid #4a3b55;backdrop-filter:blur(18px);padding:5px 9px calc(5px + env(safe-area-inset-bottom))}.bottom-inner{max-width:580px;margin:auto;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}.bottom-inner.member-nav{grid-template-columns:repeat(2,1fr)}.nav-item{display:grid;justify-items:center;align-content:center;gap:3px;min-height:54px;border-radius:10px;color:#d0bdda;font-weight:700;font-size:clamp(.64rem,2.7vw,.78rem);white-space:nowrap}.nav-item .icon{font-size:1.05rem;line-height:1.1}.nav-item[aria-current=page]{background:#38283d;color:#f4cf8c}.nav-item:hover{background:#2d2339}
+.bottom{position:fixed;z-index:10;bottom:0;left:0;right:0;background:#15101fee;border-top:1px solid #4a3b55;backdrop-filter:blur(18px);padding:5px 9px calc(5px + env(safe-area-inset-bottom))}.bottom-inner{max-width:580px;margin:auto;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}.bottom-inner.member-nav{grid-template-columns:repeat(4,minmax(0,1fr))}.nav-item{display:grid;justify-items:center;align-content:center;gap:3px;min-height:54px;border-radius:10px;color:#d0bdda;font-weight:700;font-size:clamp(.64rem,2.7vw,.78rem);white-space:nowrap}.nav-item .icon{font-size:1.05rem;line-height:1.1}.nav-item[aria-current=page]{background:#38283d;color:#f4cf8c}.nav-item:hover{background:#2d2339}
 dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radius:16px;padding:20px;max-width:min(92vw,480px);box-shadow:0 16px 70px #08050c}dialog::backdrop{background:#0a0715b9}dialog p{margin-top:10px;color:var(--muted)}
 @media(min-width:700px){.metrics{grid-template-columns:repeat(4,minmax(0,1fr))}.columns{grid-template-columns:repeat(2,minmax(0,1fr))}.hero h1{max-width:20ch}.metric{padding:17px}.treasure-row{flex-wrap:nowrap}} @media(max-width:350px){.btn{padding-inline:10px}.socket{width:31px}.storage{display:none}} @media(prefers-reduced-motion:no-preference){html:focus-within{scroll-behavior:smooth}}
 </style>
@@ -58,6 +58,8 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
   </div>
   <div id="nav-member" class="bottom-inner member-nav" hidden>
     <a class="nav-item" href="#home" data-view="home"><span class="icon" aria-hidden="true">♟</span>Hồ sơ</a>
+    <a class="nav-item" href="#guild" data-view="guild"><span class="icon" aria-hidden="true">♟♟</span>Thành viên</a>
+    <a class="nav-item" href="#activity" data-view="activity"><span class="icon" aria-hidden="true">◷</span>Hoạt động</a>
     <a id="member-event-nav" class="nav-item" href="#join" data-view="events"><span class="icon" aria-hidden="true">▣</span>Sự kiện</a>
   </div>
 </nav>
@@ -1266,7 +1268,8 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       const ref=db.collection('aevnV1Shared').doc('v1');
       return {db,auth,events:ref.collection('events'),signups:ref.collection('signups'),eventRosters:ref.collection('eventRosters'),
         owners:ref.collection('owners'),profiles:ref.collection('profiles'),settings:ref.collection('settings'),
-        directory:ref.collection('directory'),editors:ref.collection('editors'),receipts:ref.collection('receipts'),appOptions:demo?{...eventConfig,projectId:'demo-aevn'}:eventConfig,fund:ref.collection('fund'),fundEntries:ref.collection('fundEntries'),value:firebase.firestore.FieldValue,
+        directory:ref.collection('directory'),memberListings:ref.collection('memberListings'),
+        memberActivities:ref.collection('memberActivities'),editors:ref.collection('editors'),receipts:ref.collection('receipts'),appOptions:demo?{...eventConfig,projectId:'demo-aevn'}:eventConfig,fund:ref.collection('fund'),fundEntries:ref.collection('fundEntries'),value:firebase.firestore.FieldValue,
         timestamp:firebase.firestore.Timestamp};
     })().catch(error=>{eventConnection=null;throw error;});
     return eventConnection;
@@ -1386,6 +1389,52 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
   }
 
 
+  const memberActivity=(service,gameId,eventId) =>
+    service.memberActivities.doc(gameId).collection('events').doc(eventId);
+
+  function renderGuild() {
+    void runShared(async service=>{
+      const snapshot=await service.memberListings.get({source:'server'});
+      const members=snapshot.docs.map(doc=>({id:doc.id,name:doc.data().name}))
+        .sort((a,b)=>a.name.localeCompare(b.name,'vi')||a.id.localeCompare(b.id));
+      return ()=>{
+        view.innerHTML=heading('Thành viên quân đoàn',amount(members.length)+' thành viên đang hoạt động')+
+          card('Danh sách thành viên',input('Tìm theo tên game hoặc ID','guild-search','','id="guild-search"', 'search')+
+            '<div id="guild-results" class="actions" aria-live="polite"></div>');
+        const search=q('#guild-search');
+        const draw=()=>{
+          const query=D.normalize(search.value.trim());
+          const visible=members.filter(member=>member.id.includes(query)||D.normalize(member.name).includes(query));
+          q('#guild-results').innerHTML=table(['STT','Tên game','ID game'],
+            visible.map((member,index)=>[index+1,escape(member.name),escape(member.id)]),'Không tìm thấy thành viên.');
+        };
+        search.addEventListener('input',draw);
+        draw();
+      };
+    },'Thành viên quân đoàn');
+  }
+
+  function renderActivity() {
+    const member=signedMember;
+    void runShared(async service=>{
+      const [history,events]=await Promise.all([
+        service.memberActivities.doc(member.id).collection('events').orderBy('at','desc').get({source:'server'}),
+        service.events.where('published','==',true).get({source:'server'})
+      ]);
+      const published=new Map(events.docs.map(doc=>[doc.id,doc.data().name]));
+      const rows=history.docs.map(doc=>{
+        const entry=doc.data();
+        const name=published.get(doc.id)||entry.name;
+        const event=published.has(doc.id)?link(name,joinHref(doc.id),'alt small'):escape(name);
+        return [event,escape(stampText(entry.at)),entry.status==='canceled'?'Đã hủy':'Đã đăng ký'];
+      });
+      return ()=>{
+        view.innerHTML=heading('Hoạt động',member.name+' · ID '+member.id,link('Xem sự kiện','#join','alt'))+
+          card('Lịch sử đăng ký sự kiện',table(['Sự kiện','Ngày đăng ký','Trạng thái'],rows,'Bạn chưa có lượt đăng ký sự kiện.'));
+      };
+    },'Hoạt động');
+  }
+
   const signupColumns=['STT','Tên Zalo','ID game','Tên game','Tổng điểm'];
 
   function signupRows(entries, roster, profiles, config) {
@@ -1469,6 +1518,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
             batch.update(service.signups.doc(id),'lastId',gameId,
               new firebase.firestore.FieldPath('entries',gameId),{at:service.value.serverTimestamp(),...(memberVerified?{receipt}:{})});
             batch.set(service.eventRosters.doc(id),{entries:{[gameId]:{at:service.value.serverTimestamp(),zaloName}}},{merge:true});
+            batch.set(memberActivity(service,gameId,id),{name:event.name,at:service.value.serverTimestamp(),status:'registered'});
             if(memberVerified)batch.set(service.receipts.doc(receipt),{eventId:id,gameId,status:'registered',at:service.value.serverTimestamp()});
             await batch.commit();
             rememberValue(receiptKey(id,gameId),memberVerified?receipt:'local');
@@ -1654,6 +1704,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
           if(!entry)throw new Error('Lượt đăng ký đã bị hủy.');
           const rosterRef=service.eventRosters.doc(id);
           const roster=await tx.get(rosterRef);
+          tx.set(memberActivity(service,memberId,id),{name:event.name,at:entry.at,status:'canceled'});
           const key=new firebase.firestore.FieldPath('entries',memberId);
           tx.update(ref,key,service.value.delete());
           if(roster.data()?.entries?.[memberId])tx.update(rosterRef,key,service.value.delete());
@@ -2516,7 +2567,12 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       if(old.data()?.rev!==expected)throw new Error('Hồ sơ đã thay đổi ở thiết bị khác. Tải lại trước khi lưu.');
       const record=byMember?{...member,history:[...old.data().history,member.history.at(-1)]}:member;
       tx.set(ref,sharedProfileDocument(record,active,(expected??0)+1));
-      if(!byMember)tx.set(service.directory.doc(member.id),{name:member.name,oldScore:member.legacy?.oldScore??null,active},{merge:true});
+      if(!byMember){
+        tx.set(service.directory.doc(member.id),{name:member.name,oldScore:member.legacy?.oldScore??null,active},{merge:true});
+        const listing=service.memberListings.doc(member.id);
+        if(active)tx.set(listing,{name:member.name});
+        else tx.delete(listing);
+      }
     });
     const fresh=await loadSharedState(byMember?'member':'admin',member.id);
     if(byMember)signedMember=fresh;
@@ -2645,7 +2701,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
           signedMember=member;
           rememberAccess('member',member.id);
           watchMember(member.id);
-          go(eventDestination?original:'#home');
+          go(eventDestination||['#guild','#activity'].includes(original)?original:'#home');
           notice();
         }
       }catch(error){
@@ -2851,6 +2907,8 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     if (accessMode === 'guest') { showAccessLogin(route.startsWith('organizer')||route.startsWith('event/')||route==='events' ? 'admin' : 'member'); return; }
     if (!publicEvent && accessMode === 'member') {
       if(route==='profile'||route==='profile/anh') openMemberProfile(route==='profile/anh');
+      else if(route==='guild') renderGuild();
+      else if(route==='activity') renderActivity();
       else memberHome();
       return;
     }
