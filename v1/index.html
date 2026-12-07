@@ -1012,7 +1012,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
   const status = member => isLate(member) ? badge(Number.isFinite(age(member)) ? age(member) + ' ngày trước' : 'Chưa cập nhật', 'late') : badge('Đã cập nhật', 'ready');
   const person = (member, subtitle) => '<div class="person"><span class="avatar" aria-hidden="true">' +
     escape([...member.name.trim()][0]?.toUpperCase() || '•') + '</span><span><strong>' + escape(member.name) +
-    '</strong><small>' + escape(subtitle) + (member.active===false?' · Ngừng hoạt động':'') + '</small></span></div>';
+    '</strong><small>' + escape(subtitle) + (member.active===false?' · Đã xóa khỏi quân đoàn':'') + '</small></span></div>';
 
   const firebaseUrl = 'https://data-aevn-default-rtdb.firebaseio.com';
   let fetchingFirebase = false;
@@ -2045,7 +2045,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
         'Chạm các lỗ tròn để điều chỉnh. Vị trí đã kích hoạt sáng xanh lá.') +
       card('Quân bị', '<p id="army-points" class="points"></p><form class="actions" id="military-fields">' + militaryMarkup() + '</form>') +
       card('', '<div class="row split">' + btn('Chốt cập nhật', 'type="button" id="save-member"') +
-        (existing && !personal ? btn(offlineUse?'Xóa thành viên':existing.active===false?'Kích hoạt lại':'Ngừng hoạt động', 'type="button" id="delete-member"', 'bad') : '') + '</div>') +
+        (existing && !personal ? btn(!offlineUse&&existing.active===false?'Khôi phục thành viên':'Xóa khỏi quân đoàn', 'type="button" id="delete-member"', 'bad') : '') + '</div>') +
       card('Lịch sử điểm', historyMarkup(draft)) + '</div>';
     q('#military-fields').addEventListener('input', event => {
       const field = event.target;
@@ -2094,18 +2094,28 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     q('#delete-member')?.addEventListener('click', async () => {
       if(!offlineUse){
         const active=existing.active===false;
-        if(!await confirmAction(active?'Kích hoạt thành viên?':'Ngừng hoạt động?','Hồ sơ và lịch sử điểm được giữ trên Firebase.',active?'Kích hoạt':'Ngừng hoạt động'))return;
-        try{await saveSharedProfile(existing,active);go('#members');notice(active?'Đã kích hoạt thành viên.':'Đã ngừng hoạt động.');}
+        if(active){
+          if(!await confirmAction('Khôi phục thành viên?',existing.name+' sẽ xuất hiện lại trong danh sách quân đoàn.','Khôi phục',true))return;
+        }else{
+          if(!await confirmAction('Xóa khỏi quân đoàn?',existing.name+' sẽ bị gỡ khỏi danh sách thành viên.','Tiếp tục'))return;
+          if(!await confirmAction('Xác nhận xóa khỏi quân đoàn','Hồ sơ và lịch sử điểm vẫn được lưu trên Firebase.','Xóa khỏi quân đoàn'))return;
+        }
+        try{
+          if(existing.rev!==rosterRevision.get(existing.id))throw new Error('Hồ sơ vừa thay đổi. Mở lại hồ sơ để thực hiện.');
+          await saveSharedProfile(existing,active);
+          go('#members');
+          notice(active?'Đã khôi phục thành viên.':'Đã xóa thành viên khỏi quân đoàn.');
+        }
         catch(error){notice(error.message,true);}
         return;
       }
-      if (!await confirmAction('Xóa thành viên?', 'Hồ sơ và lịch sử điểm của ' + existing.name + ' sẽ bị xóa trên thiết bị này.', 'Tiếp tục xóa')) return;
+      if (!await confirmAction('Xóa khỏi quân đoàn?', 'Hồ sơ và lịch sử điểm của ' + existing.name + ' sẽ bị xóa trên thiết bị này.', 'Tiếp tục xóa')) return;
       if (!await confirmAction('Xác nhận lần 2', 'Thao tác này sẽ xóa vĩnh viễn hồ sơ trên thiết bị. Anh có thể khôi phục từ bản sao lưu JSON.', 'Xóa hồ sơ')) return;
       const next = D.clone(state);
       next.members = next.members.filter(member => member.id !== existing.id);
       save(next);
       go('#members');
-      afterSave('Đã xóa thành viên.');
+      afterSave('Đã xóa thành viên khỏi quân đoàn.');
     });
     setupImagePanel();
     profileHeader();
