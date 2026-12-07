@@ -31,6 +31,7 @@ input:not([type=checkbox]), select,textarea{width:100%;min-width:0;min-height:44
 .event-notes{white-space:pre-line;overflow-wrap:anywhere}.empty{padding:15px 0;color:var(--muted)} .badge{padding:4px 8px;display:inline-block;border-radius:20px;font-size:.72rem;border:1px solid #624d61;background:#3a263b;color:#f1c98c;white-space:nowrap}.badge.ready{border-color:#386a58;background:#1c382f;color:#98efbe}.badge.late{border-color:#704552;color:#ffc0a9}
 .list{display:grid;gap:0}.list-item{padding:11px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;align-items:center;min-width:0}.list-item:last-child{border-bottom:0}.person{display:flex;gap:10px;align-items:center;min-width:0}.avatar{width:37px;height:37px;flex:none;display:grid;place-items:center;border:1px solid #60506b;border-radius:11px;background:#382842;color:var(--gold);font-weight:790}.person strong,.person small{display:block;overflow-wrap:anywhere}.points{color:var(--gold);font-size:1.03rem;white-space:nowrap;font-variant-numeric:tabular-nums}.points-big{font-size:clamp(2.3rem,10vw,4rem);line-height:1;color:var(--gold);font-variant-numeric:tabular-nums;font-weight:850;letter-spacing:-.06em}.group{border:1px solid var(--line);border-radius:12px;overflow:hidden}.group>summary{cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 13px;font-weight:720;background:#261d34;list-style:none}.group>summary::before{content:"＋";color:var(--gold)}.group[open]>summary::before{content:"−"}.group>summary .title{margin-right:auto}.group-body{padding:0 12px 12px}.treasure-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}.treasure-row:last-of-type{border-bottom:0}.treasure-caption{flex:1 1 142px}.treasure-caption strong,.treasure-caption small{display:block}.sockets{display:flex;gap:2px;flex-wrap:wrap}.socket{width:35px;height:40px;display:grid;place-items:center;border:0;background:transparent;padding:0;color:#a9979d}.socket::before{content:"";width:20px;height:20px;border-radius:50%;border:1px solid #80624d;background:#332420;box-shadow:inset 0 1px 6px #130d10}.socket.on::before{border-color:#89e8a9;background:radial-gradient(circle at 35% 27%,#a0f0b8,#30bf72 37%,#194b3d 74%);box-shadow:0 0 8px #3dbf704a}.socket:hover::before{border-color:var(--gold)}.socket[aria-pressed=true]{color:var(--green)}
 .scroll{overflow:auto}table{border-collapse:collapse;width:100%;font-size:.88rem}th,td{padding:10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}th{background:#282034;color:#e2d4ed;white-space:nowrap}td:first-child{white-space:nowrap}td a{color:var(--gold)}tr:last-child td{border-bottom:0}
+#guild-results table{table-layout:fixed}#guild-results th,#guild-results td{padding:9px 7px}#guild-results td{overflow-wrap:anywhere}#guild-results th:first-child{width:38px}#guild-results th:last-child{width:92px}
 .notice{padding:11px 13px;margin-bottom:12px;border:1px solid #3d6a54;background:#19382f;color:#c7f6da;border-radius:11px;white-space:pre-line}.notice.error,.hint.warn{background:#402632;color:#ffccbd;border-color:#73404e}.hint{padding:11px 13px;border:1px solid #544263;border-radius:10px;background:#251e33;color:var(--muted);font-size:.88rem}.hint p+p{margin-top:5px}.scan-preview{display:flex;gap:8px;overflow:auto;margin-top:10px}.scan-preview img{width:105px;height:76px;object-fit:contain;background:#1b1524;border:1px solid var(--line);border-radius:8px}.review-row{display:grid;grid-template-columns:auto minmax(105px,1fr) minmax(90px,.65fr);gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.review-row input,.review-row select{min-height:42px}.change.up{color:var(--green)}.change.down{color:var(--danger)}
 .bottom{position:fixed;z-index:10;bottom:0;left:0;right:0;background:#15101fee;border-top:1px solid #4a3b55;backdrop-filter:blur(18px);padding:5px 9px calc(5px + env(safe-area-inset-bottom))}.bottom-inner{max-width:580px;margin:auto;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}.bottom-inner.member-nav{grid-template-columns:repeat(4,minmax(0,1fr))}.nav-item{display:grid;justify-items:center;align-content:center;gap:3px;min-height:54px;border-radius:10px;color:#d0bdda;font-weight:700;font-size:clamp(.64rem,2.7vw,.78rem);white-space:nowrap}.nav-item .icon{font-size:1.05rem;line-height:1.1}.nav-item[aria-current=page]{background:#38283d;color:#f4cf8c}.nav-item:hover{background:#2d2339}
 dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radius:16px;padding:20px;max-width:min(92vw,480px);box-shadow:0 16px 70px #08050c}dialog::backdrop{background:#0a0715b9}dialog p{margin-top:10px;color:var(--muted)}
@@ -1026,6 +1027,12 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     } finally { clearTimeout(timeout); }
   }
 
+  async function readFirebaseZaloName(id) {
+    if(!D.validId(id))return '';
+    const value=await readFirebase('/players/'+id+'/zalo_name.json').catch(()=>null);
+    return typeof value==='string'?Array.from(value.trim()).slice(0,100).join(''):'';
+  }
+
   async function getFirebaseRoster() {
     const index = await readFirebase('/players.json?shallow=true');
     const ids = index && typeof index === 'object' ? Object.keys(index).filter(D.validId) : [];
@@ -1399,17 +1406,25 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
         .sort((a,b)=>a.name.localeCompare(b.name,'vi')||a.id.localeCompare(b.id));
       return ()=>{
         view.innerHTML=heading('Thành viên quân đoàn',amount(members.length)+' thành viên đang hoạt động')+
-          card('Danh sách thành viên',input('Tìm theo tên game hoặc ID','guild-search','','id="guild-search"', 'search')+
+          card('Danh sách thành viên',input('Tìm theo tên game, tên Zalo hoặc ID','guild-search','','id="guild-search"', 'search')+
             '<div id="guild-results" class="actions" aria-live="polite"></div>');
-        const search=q('#guild-search');
+        const search=q('#guild-search'), results=q('#guild-results');
+        let zaloNames=new Map();
         const draw=()=>{
-          const query=D.normalize(search.value.trim());
-          const visible=members.filter(member=>member.id.includes(query)||D.normalize(member.name).includes(query));
-          q('#guild-results').innerHTML=table(['STT','Tên game','ID game'],
-            visible.map((member,index)=>[index+1,escape(member.name),escape(member.id)]),'Không tìm thấy thành viên.');
+          const raw=search.value.trim().toLocaleLowerCase('vi'), query=D.normalize(raw);
+          const visible=members.filter(member=>!raw||[member.id,member.name,zaloNames.get(member.id)||''].some(value=>
+            value.toLocaleLowerCase('vi').includes(raw)||(query&&D.normalize(value).includes(query))));
+          results.innerHTML=table(['STT','Tên game','Tên Zalo','ID game'],
+            visible.map((member,index)=>[index+1,escape(member.name),escape(zaloNames.get(member.id)??'…'),
+              escape(member.id)]),'Không tìm thấy thành viên.');
         };
         search.addEventListener('input',draw);
         draw();
+        void Promise.all(members.map(async ({id})=>[id,(await readFirebaseZaloName(id))||'—'])).then(names=>{
+          if(!results.isConnected)return;
+          zaloNames=new Map(names);
+          draw();
+        });
       };
     },'Thành viên quân đoàn');
   }
@@ -1437,12 +1452,17 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
 
   const signupColumns=['STT','Tên Zalo','ID game','Tên game','Tổng điểm'];
 
-  function signupRows(entries, roster, profiles, config) {
+  async function signupZaloNames(entries,roster) {
+    return new Map(await Promise.all(Object.keys(entries).map(async id=>
+      [id,roster[id]?.zaloName||await readFirebaseZaloName(id)])));
+  }
+
+  function signupRows(entries, zaloNames, profiles, config) {
     return Object.entries(entries).sort(([idA,a],[idB,b])=>
       a.at.toMillis()-b.at.toMillis() || idA.localeCompare(idB)).map(([id,entry],index)=>{
       const profile=profiles.get(id);
       const score=profile&&config?D.reportScore(cleanSharedProfile(id,profile,config),config):null;
-      return {id,entry,cells:[index+1,escape(roster[id]?.zaloName||'—'),escape(id),
+      return {id,entry,cells:[index+1,escape(zaloNames.get(id)||'—'),escape(id),
         escape(profile?.name||'—'),score?.rankable?escape(amount(score.total)):'—']};
     });
   }
@@ -1459,7 +1479,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       const ids=Object.keys(entries);
       if(snap.exists)count.textContent='Đã đăng ký · '+ids.length+(event.capacity===null?'':'/'+event.capacity);
       try{
-        const [config,profiles]=ids.length?await Promise.all([
+        const [config,profiles,zaloNames]=ids.length?await Promise.all([
           service.settings.doc('current').get({source:'server'}).then(sharedConfig),
           Promise.all(ids.map(async memberId=>{
             const member=await service.profiles.doc(memberId).get({source:'server'}).catch(error=>{
@@ -1470,10 +1490,11 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
             const directory=await service.directory.doc(memberId).get({source:'server'});
             const record=directory.data();
             return [memberId,record?{name:record.name,legacy:{aggregates:{},oldScore:record.oldScore??null}}:null];
-          }))
-        ]):[null,[]];
+          })),
+          signupZaloNames(entries,entries)
+        ]):[null,[],new Map()];
         if(run!==version||!panel.isConnected)return;
-        panel.innerHTML=table(signupColumns,signupRows(entries,entries,new Map(profiles),config).map(row=>row.cells),'Chưa có lượt đăng ký.');
+        panel.innerHTML=table(signupColumns,signupRows(entries,zaloNames,new Map(profiles),config).map(row=>row.cells),'Chưa có lượt đăng ký.');
       }catch{if(run===version)unavailable();}
     },unavailable);
   }
@@ -1499,7 +1520,16 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
             input('Tên Zalo (nếu có)','zaloName','', 'maxlength="100" autocomplete="off"')+actions(btn('Xác nhận đăng ký'))+'</form>':empty((eventLabels[status]||'Sự kiện chưa công bố')+'. Hiện không thể đăng ký.')))+
           card('Danh sách đã đăng ký','<div id="event-roster" aria-live="polite">'+empty('Đang tải danh sách…')+'</div>')+'</div>';
         watchEventRoster(service,id,event);
-        q('#self-register')?.addEventListener('submit',async e=>{
+        const form=q('#self-register');
+        const zaloInput=form?.elements.namedItem('zaloName');
+        let editedZalo=false;
+        zaloInput?.addEventListener('input',()=>{editedZalo=true;},{once:true});
+        if(zaloInput&&signedMember){
+          void readFirebaseZaloName(signedMember.id).then(name=>{
+            if(zaloInput.isConnected&&!editedZalo)zaloInput.value=name;
+          });
+        }
+        form?.addEventListener('submit',async e=>{
           e.preventDefault();
           const form=e.currentTarget;
           const data=new FormData(form);
@@ -1632,12 +1662,12 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     };
   }
 
-  function organizerDetail(service,id,event,signups,roster,profiles,config) {
+  function organizerDetail(service,id,event,signups,zaloNames,profiles,config) {
     const back=link('Danh sách sự kiện','#events','alt');
     if(!event){view.innerHTML=heading('Không tìm thấy sự kiện','',back);return;}
     const url=new URL(location.pathname,location.origin);
     url.hash=joinHref(id);
-    const rows=signupRows(signups,roster,profiles,config).map(({id:memberId,entry,cells})=>
+    const rows=signupRows(signups,zaloNames,profiles,config).map(({id:memberId,entry,cells})=>
       [...cells,escape(stampText(entry.at)),...(event.archived?[]:[
         btn('Hủy lượt','type="button" data-shared-cancel="'+escape(memberId)+'"','alt small')])]);
     view.innerHTML=heading(event.name,'',back)+'<div class="stack">'+
@@ -1734,9 +1764,12 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
         service.signups.doc(id).get({source:'server'}),service.eventRosters.doc(id).get({source:'server'}),
         service.settings.doc('current').get({source:'server'}).then(sharedConfig)]);
       const entries=signups.data()?.entries||{};
-      const profiles=new Map(await Promise.all(Object.keys(entries).map(async memberId=>
-        [memberId,(await service.profiles.doc(memberId).get({source:'server'})).data()])));
-      return ()=>organizerDetail(service,id,event.exists?onlineEvent(event):null,entries,roster.data()?.entries||{},profiles,config);
+      const [profiles,zaloNames]=await Promise.all([
+        Promise.all(Object.keys(entries).map(async memberId=>
+          [memberId,(await service.profiles.doc(memberId).get({source:'server'})).data()])),
+        signupZaloNames(entries,roster.data()?.entries||{})
+      ]);
+      return ()=>organizerDetail(service,id,event.exists?onlineEvent(event):null,entries,zaloNames,new Map(profiles),config);
     });
   }
 
