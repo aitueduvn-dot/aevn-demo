@@ -1282,7 +1282,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
         owners:ref.collection('owners'),profiles:ref.collection('profiles'),settings:ref.collection('settings'),
         directory:ref.collection('directory'),memberListings:ref.collection('memberListings'),
         memberActivities:ref.collection('memberActivities'),editors:ref.collection('editors'),receipts:ref.collection('receipts'),appOptions:demo?{...eventConfig,projectId:'demo-aevn'}:eventConfig,fund:ref.collection('fund'),fundEntries:ref.collection('fundEntries'),value:firebase.firestore.FieldValue,
-        timestamp:firebase.firestore.Timestamp};
+        demo,timestamp:firebase.firestore.Timestamp};
     })().catch(error=>{eventConnection=null;throw error;});
     return eventConnection;
   }
@@ -2350,11 +2350,87 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       actions(btn('Lưu công thức')) + '</form>', 'Tự tính lại điểm cả quân đoàn. Quân bị lấy phần nguyên của từng mốc.');
   }
 
+  function renderAdminAccounts() {
+    void runShared(async service=>{
+      const current=await organizerUser(service);
+      const role=current&&await service.owners.doc(current.uid).get({source:'server'});
+      if(!role?.exists||adminLevelOf(role.data())!==1)return ()=>{
+        view.innerHTML=heading('Tài khoản Admin')+card('',empty('Mục này dành cho Admin cấp 1.')+link('Về Cài đặt','#settings','alt'));
+      };
+      const accounts=await service.owners.get({source:'server'});
+      return ()=>{
+        const levelOptions='<option value="2">Cấp 2</option><option value="1">Cấp 1</option>';
+        const rows=accounts.docs.map(doc=>{
+          const record=doc.data();
+          const account=record.email||(doc.id===current.uid?current.email:doc.id);
+          const level=adminLevelOf(record);
+          return [escape(account.replace(/@data-aevn[.]firebaseapp[.]com$/,'')),
+            'Cấp '+level,doc.id===current.uid?'Tài khoản của bạn':
+              btn(level===1?'Hạ xuống cấp 2':'Nâng lên cấp 1','type="button" data-admin-id="'+escape(doc.id)+'"','alt small')];
+        });
+        view.innerHTML=heading('Tài khoản Admin','',link('Về Cài đặt','#settings','alt'))+'<div class="stack">'+
+          card('Tạo tài khoản','<form id="create-admin">'+fields(
+            input('Tên đăng nhập','username','','required minlength="3" maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9._\x2d]{2,63}" autocomplete="off"')+
+            input('Mật khẩu','password','','required minlength="6" maxlength="128" autocomplete="new-password"','password')+
+            '<label class="field">Cấp quyền<select name="level">'+levelOptions+'</select></label>')+
+            actions(btn('Tạo tài khoản'))+'</form>')+
+          card('Danh sách Admin',table(['Tài khoản','Cấp','Thao tác'],rows))+'</div>';
+        const form=q('#create-admin');
+        form.onsubmit=async event=>{
+          event.preventDefault();
+          const data=new FormData(form);
+          const button=form.querySelector('button');
+          button.disabled=true;
+          try{
+            const username=String(data.get('username')).trim().toLowerCase();
+            if(!/^[a-z0-9][a-z0-9._-]{2,63}$/.test(username))throw new Error('Tên đăng nhập cần từ 3 đến 64 ký tự hợp lệ.');
+            await createAdminAccount(service,adminLoginEmail(username),String(data.get('password')),Number(data.get('level')));
+            if(form.isConnected){route();notice('Đã tạo tài khoản '+username+'.');}
+          }catch(error){
+            if(form.isConnected)notice(error.code==='auth/email-already-in-use'?'Tên đăng nhập này đã được sử dụng.':error.message,true);
+          }finally{button.disabled=false;}
+        };
+        for(const button of qa('[data-admin-id]',view))button.onclick=async()=>{
+          const account=accounts.docs.find(doc=>doc.id===button.dataset.adminId);
+          const level=adminLevelOf(account.data())===1?2:1;
+          if(!await confirmAction('Đổi cấp Admin?','Tài khoản này sẽ chuyển sang Admin cấp '+level+'.','Đổi cấp',true))return;
+          button.disabled=true;
+          try{
+            await service.db.runTransaction(async tx=>{
+              const [actor,target]=await Promise.all([tx.get(service.owners.doc(current.uid)),tx.get(account.ref)]);
+              if(!actor.exists||adminLevelOf(actor.data())!==1)throw new Error('Phiên hiện tại cần quyền Admin cấp 1.');
+              if(!target.exists||adminLevelOf(target.data())===level)throw new Error('Cấp quyền đã thay đổi. Mở lại trang để xem.');
+              tx.update(account.ref,{level});
+            });
+            if(button.isConnected){route();notice('Đã chuyển tài khoản sang Admin cấp '+level+'.');}
+          }catch(error){if(button.isConnected)notice(error.message,true);}
+          finally{button.disabled=false;}
+        };
+      };
+    },'Tài khoản Admin');
+  }
+
+  async function createAdminAccount(service,email,password,level) {
+    const app=firebase.initializeApp(service.appOptions,'aevnNewAdmin');
+    let created;
+    try{
+      const auth=app.auth();
+      if(service.demo)auth.useEmulator('http://127.0.0.1:9099',{disableWarnings:true});
+      await auth.setPersistence(firebase.auth.Auth.Persistence.NONE);
+      created=(await auth.createUserWithEmailAndPassword(email,password)).user;
+      await service.owners.doc(created.uid).set({email,level,createdAt:service.value.serverTimestamp()});
+    }catch(error){
+      if(created)await created.delete().catch(()=>{});
+      throw error;
+    }finally{await app.delete().catch(()=>{});}
+  }
+
   function settings() {
     const configAtOpen=configurationRevision;
     view.innerHTML = heading('Cài đặt', 'Quản lý công thức, danh mục và sao lưu JSON.') + '<div class="stack">' +
       (offlineUse?card('Danh sách Firebase', firebaseControls(),
         'Nhập tên trong game, ID game và điểm cũ trực tiếp. Các mục đã sửa trên thiết bị được giữ lại. Dùng Nhập JSON để nạp bản chuyển đổi có chỉ số quân bị.'):'') +
+      (signedAdminLevel===1?card('Quản lý Admin',link('Tài khoản Admin','#admin-accounts')):'')+
       card('Sao lưu dữ liệu', '<div class="row">' + btn('Xuất JSON', 'type="button" id="export"') +
         btn('Nạp hai hồ sơ mẫu', 'type="button" id="demo"', 'alt') + '</div>' +
         '<form id="import" class="actions"><label class="field">Tệp sao lưu AEVN V1 hoặc bản xuất thành viên Firebase' +
@@ -2474,6 +2550,9 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
   const lanHost = /^(?:10\.|192\.168\.|172\.(?:1[6-9]|2[0-9]|3[01])\.)[0-9.]+$/.test(location.hostname);
   const offlineUse = location.protocol === 'file:' || location.protocol === 'http:' &&
     (lanHost || ['localhost','127.0.0.1'].includes(location.hostname)) && !testShared;
+  const adminLevelOf=record=>record?.level??1;
+  const adminLoginEmail=login=>login.includes('@')?login:login+'@data-aevn.firebaseapp.com';
+  let signedAdminLevel=null, adminRoleWatch;
   const accessKey = 'aevn-access-v1';
   let accessMode = offlineUse ? 'offline' : 'guest';
   let signedMember = null, memberVerified = false, accessVersion = 0;
@@ -2482,6 +2561,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     accessVersion++;
     if(mode!=='member'){memberWatch?.();memberWatch=null;}
     if(mode==='guest')q('#storage-state').textContent='';
+    if(mode!=='admin'){adminRoleWatch?.();adminRoleWatch=null;signedAdminLevel=null;}
     accessMode = mode;
     if (mode !== 'member') {signedMember = null;memberVerified=false;}
     try {
@@ -2497,7 +2577,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     q('#fund-nav').hidden = accessMode !== 'admin';
     q('#access-out').hidden = accessMode !== 'admin' && accessMode !== 'member';
     q('#bottom-bar').hidden = !legacy && accessMode !== 'member';
-    q('#access-label').textContent = accessMode === 'admin' ? 'Admin' : signedMember ? signedMember.name : '';
+    q('#access-label').textContent = accessMode === 'admin' ? 'Admin cấp '+signedAdminLevel : signedMember ? signedMember.name : '';
     if (route.startsWith('join') || route.startsWith('organizer')) q('#member-event-nav')?.setAttribute('aria-current','page');
   }
 
@@ -2543,6 +2623,20 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       members:docs.map(doc=>cleanSharedProfile(doc.id,doc.data(),config))};
     q('#storage-state').textContent='Firebase';
     return mode==='member'?state.members[0]:null;
+  }
+
+  function watchAdminRole(service,uid,record) {
+    adminRoleWatch?.();
+    signedAdminLevel=adminLevelOf(record);
+    adminRoleWatch=service.owners.doc(uid).onSnapshot({includeMetadataChanges:true},snapshot=>{
+      if(accessMode!=='admin'||snapshot.metadata.fromCache)return;
+      if(!snapshot.exists){rememberAccess('guest');go('#login');return;}
+      const level=adminLevelOf(snapshot.data());
+      if(level===signedAdminLevel)return;
+      signedAdminLevel=level;
+      if(location.hash==='#admin-accounts'||location.hash==='#settings')route();
+      else navAccess(location.hash.slice(1));
+    },()=>{});
   }
 
   function watchAdmin() {
@@ -2735,14 +2829,14 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
           const service=await sharedAccess();
           await service.auth.setPersistence(firebase.auth.Auth.Persistence.SESSION);
           const login=String(data.get('email')).trim().toLowerCase();
-          const result=await service.auth.signInWithEmailAndPassword(login==='admin'?'admin@data-aevn.firebaseapp.com':login,
+          const result=await service.auth.signInWithEmailAndPassword(adminLoginEmail(login),
             String(data.get('password')));
-          const allowed=(await service.owners.doc(result.user.uid).get({source:'server'})).exists;
-          if(!allowed){await service.auth.signOut();throw new Error('Tài khoản chưa được cấp quyền Admin.');}
+          const role=await service.owners.doc(result.user.uid).get({source:'server'});
+          if(!role.exists){await service.auth.signOut();throw new Error('Tài khoản chưa được cấp quyền Admin.');}
           if(!form.isConnected){await service.auth.signOut();return;}
           await loadSharedState('admin');
-          rememberAccess('admin');watchAdmin();
-          if(eventDestination||original.startsWith('#organizer')||original==='#fund'||original==='#events'||original.startsWith('#event/'))route();
+          rememberAccess('admin');watchAdminRole(service,result.user.uid,role.data());watchAdmin();
+          if(eventDestination||original.startsWith('#organizer')||original==='#fund'||original==='#admin-accounts'||original==='#events'||original.startsWith('#event/'))route();
           else go('#home');
           notice();
         }else{
@@ -2775,12 +2869,14 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
         route();
       }).catch(()=>{if(accessVersion===attempt)rememberAccess('guest');});
     }else if(selected?.mode==='admin'){
-      void sharedAccess().then(service=>organizerUser(service)).then(async user=>{
+      void sharedAccess().then(async service=>{
+        const user=await organizerUser(service);
         if(!user){if(accessVersion===attempt)rememberAccess('guest');return;}
+        const role=await service.owners.doc(user.uid).get({source:'server'});
         await loadSharedState('admin');
         if(accessVersion!==attempt)return;
-        if(user){rememberAccess('admin');watchAdmin();route();}
-        else rememberAccess('guest');
+        if(!role.exists){rememberAccess('guest');return;}
+        rememberAccess('admin');watchAdminRole(service,user.uid,role.data());watchAdmin();route();
       }).catch(()=>{if(accessVersion===attempt)rememberAccess('guest');});
     }
   }
@@ -2953,8 +3049,9 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     if (!route.startsWith('member/')) { draft = null; personalEditing = false; clearScan(); }
     if (route === 'login') { showAccessLogin(); return; }
     if (route === 'fund') { renderFund(); return; }
+    if (route === 'admin-accounts' && accessMode === 'admin') { renderAdminAccounts(); return; }
     const publicEvent = route === 'join' || route.startsWith('join/');
-    if (accessMode === 'guest') { showAccessLogin(route.startsWith('organizer')||route.startsWith('event/')||route==='events' ? 'admin' : 'member'); return; }
+    if (accessMode === 'guest') { showAccessLogin(route.startsWith('organizer')||route.startsWith('event/')||route==='events'||route==='admin-accounts' ? 'admin' : 'member'); return; }
     if (!publicEvent && accessMode === 'member') {
       if(route==='profile'||route==='profile/anh') openMemberProfile(route==='profile/anh');
       else if(route==='guild') renderGuild();
