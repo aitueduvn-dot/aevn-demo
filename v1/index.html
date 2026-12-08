@@ -1137,17 +1137,22 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       '</div></div>';
   }
 
-  function members() {
-    view.innerHTML = heading('Thành viên', 'Tìm hồ sơ theo tên nhân vật hoặc ID game.', link('Thêm thành viên', '#member/new')) +
-      card('Danh sách thành viên', input('Tìm theo tên hoặc ID', 'find', '', 'placeholder="Nhập tên hoặc ID game"') +
+  function members(removed = false) {
+    const title = removed ? 'Thành viên đã xóa' : 'Thành viên';
+    const navigation = removed ? link('Về danh sách thành viên', '#members', 'alt') :
+      link('Thêm thành viên', '#member/new') +
+      (accessMode === 'admin' ? link('Xem hồ sơ đã xóa', '#members/removed', 'alt') : '');
+    view.innerHTML = heading(title, 'Tìm hồ sơ theo tên nhân vật hoặc ID game.', navigation) +
+      card(removed ? 'Hồ sơ có thể khôi phục' : 'Danh sách thành viên', input('Tìm theo tên hoặc ID', 'find', '', 'placeholder="Nhập tên hoặc ID game"') +
         '<div id="member-list" class="actions"></div>');
     const search = q('input[name=find]', view);
     const list = q('#member-list', view);
     const render = () => {
       const key = D.normalize(search.value);
       const raw = search.value.trim().toLocaleLowerCase('vi');
-      const matched = entries().filter(({member}) => !raw || (key && (member.id.includes(key) ||
-        D.normalize(member.name).includes(key))) || member.name.toLocaleLowerCase('vi').includes(raw))
+      const matched = entries().filter(({member}) => (member.active === false) === removed)
+        .filter(({member}) => !raw || (key && (member.id.includes(key) ||
+          D.normalize(member.name).includes(key))) || member.name.toLocaleLowerCase('vi').includes(raw))
         .sort((a, b) => a.member.name.localeCompare(b.member.name, 'vi'));
       list.innerHTML = matched.length ? '<div class="list">' + matched.map(row =>
         '<a class="list-item" href="' + memberHref(row.member.id) + '">' +
@@ -2034,7 +2039,9 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     editingConfigRevision=configurationRevision;
     const headingName = existing ? existing.name : 'Thêm thành viên';
     view.innerHTML = heading(headingName, existing ? 'ID ' + existing.id + ' · ' + classText(existing) : 'Nhập tay hoặc dùng ảnh chụp game.',
-      personal ? link('Về hồ sơ', '#home', 'alt') : link('Thành viên', '#members', 'alt')) +
+      personal ? link('Về hồ sơ', '#home', 'alt') :
+        !offlineUse && existing?.active === false ? link('Hồ sơ đã xóa', '#members/removed', 'alt') :
+        link('Thành viên', '#members', 'alt')) +
       '<div class="stack"><section class="card row split"><div><p class="muted">Tổng điểm</p>' +
       '<div id="profile-score" class="points-big" aria-live="polite"></div><div id="profile-calculated" class="muted"></div></div><div id="profile-coverage"></div></section>' +
       (personal ? '<div class="hint">Sau khi chốt cập nhật, chỉ số và điểm sẽ được lưu trực tiếp lên Firebase.'+
@@ -2544,7 +2551,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     const subscriptions=[];
     memberWatch=()=>{canceled=true;for(const detach of subscriptions)detach();};
     const redraw=()=>{
-      if(['','#home','#members','#rank'].includes(location.hash))route();
+      if(['','#home','#members','#members/removed','#rank'].includes(location.hash))route();
     };
     void sharedAccess().then(service=>{
       if(canceled)return;
@@ -2937,7 +2944,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     stopEventList?.();
     stopEventList=null;
     const route = location.hash.slice(1) || 'home';
-    const page = route.startsWith('profile') ? 'home' : route.startsWith('member/') ? 'members' : (route.startsWith('event/') || route.startsWith('join') || route.startsWith('organizer')) ? 'events' : route;
+    const page = route.startsWith('profile') ? 'home' : (route.startsWith('member/') || route === 'members/removed') ? 'members' : (route.startsWith('event/') || route.startsWith('join') || route.startsWith('organizer')) ? 'events' : route;
     for (const item of qa('[data-view]')) {
       if (item.dataset.view === page) item.setAttribute('aria-current', 'page');
       else item.removeAttribute('aria-current');
@@ -2961,7 +2968,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     else if (route.startsWith('join/')) renderJoin(route.slice(5));
     else if (route === 'organizer' || route.startsWith('organizer/')) renderOrganizer(route === 'organizer' ? '' : route.slice(10));
     else if (page === 'events') offlineUse?eventList():renderOrganizer('');
-    else if (page === 'members') members();
+    else if (page === 'members') members(accessMode === 'admin' && route === 'members/removed');
     else if (page === 'rank') rankings();
     else if (page === 'settings') settings();
     else home();
