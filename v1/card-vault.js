@@ -71,17 +71,20 @@
 
   async function loadVault(service, uid, level) {
     const base = root(service);
+    const cardsRef = base.collection('cards');
+    const cardQuery = level === 1 ? cardsRef.orderBy('importedAt') :
+      cardsRef.where('issuedBy', '==', uid).where('status', '==', 'issued');
     const [stock, codes, latest, cards] = await Promise.all([
       base.collection('cardStock').get(server),
       base.collection('promoCodes').orderBy('importedAt').get(server),
       base.collection('latestCards').doc(uid).get(server),
-      level === 1 ? base.collection('cards').orderBy('importedAt').get(server) : null
+      cardQuery.get(server)
     ]);
     const lastId = latest.data()?.cardId;
     const last = lastId ? (await base.collection('cards').doc(lastId).get(server)).data() : null;
     return {
       stock: stock.docs.map(doc => ({ id: doc.id, ...doc.data() })).sort((a, b) => a.value - b.value),
-      cards: cards?.docs.map(doc => doc.data()) ?? [],
+      cards: cards.docs.map(doc => doc.data()),
       codes: codes.docs.map(doc => doc.data().code),
       last
     };
@@ -98,7 +101,10 @@
     const report = stock.map(row => ({ ...row, remaining: row.queue.filter(entry => entry.expiresAt.toMillis() > now).length }));
     const options = report.filter(row => row.remaining > 0).map(row =>
       '<option value="' + escape(row.id) + '">' + amount(row.value) + ' · ' + row.remaining + ' thẻ</option>').join('');
-    const latestText = last ? 'Mã Code: ' + last.code + '\nSố Serial: ' + last.serial : '';
+    const cardText = record => 'Mã Code: ' + record.code + '\nSố Serial: ' + record.serial;
+    const ownHistory = level === 2
+      ? [...cards].sort((a, b) => b.issuedAt.toMillis() - a.issuedAt.toMillis())
+      : [];
     const reportRows = report.map(row => [amount(row.value), row.remaining,
       ...(level === 1 ? [issuedByValue.get(row.value) || 0] : [])]);
     view.innerHTML = heading('Quản lý thẻ và code', '', link('Về Cài đặt', '#settings', 'alt')) + '<div class="stack">' +
@@ -114,7 +120,12 @@
         card('Danh sách thẻ', table(['STT', 'Mã Code', 'Số Serial', 'Mệnh giá', 'Hạn sử dụng', 'Tình trạng'],
           cards.map((record, index) => [index + 1, escape(record.code), escape(record.serial), amount(record.value),
             expiry(record.expiresAt), record.status === 'issued' ? 'Đã xuất' :
-              record.expiresAt.toMillis() <= now ? 'Hết hạn' : 'Còn tồn']), 'Chưa có thẻ.')) : '') +
+              record.expiresAt.toMillis() <= now ? 'Hết hạn' : 'Còn tồn']), 'Chưa có thẻ.')) :
+        card('Thẻ bạn đã xuất', table(['STT', 'Mã Code', 'Số Serial', 'Mệnh giá', 'Hạn sử dụng', 'Sao chép'],
+          ownHistory.map((record, index) => [index + 1, escape(record.code), escape(record.serial),
+            amount(record.value), expiry(record.expiresAt),
+            btn('Copy Code và Serial', 'type="button" data-copy-issued="' + index + '"', 'alt small')]),
+          'Bạn chưa xuất thẻ nào.'))) +
       card('Danh sách Code', table(['STT', 'Mã Code', 'Sao chép'], codes.map((code, index) =>
         [index + 1, escape(code), btn('Copy mã', 'type="button" data-copy-promo="' + index + '"', 'alt small')]), 'Chưa có Code.')) +
       '</div>';
@@ -123,7 +134,10 @@
       try { await navigator.clipboard.writeText(value); notice('Đã sao chép.'); }
       catch { notice('Trình duyệt chưa cho phép sao chép. Có thể chọn và sao chép nội dung đang hiển thị.', true); }
     }
-    view.querySelector('#copy-latest-card')?.addEventListener('click', () => copy(latestText));
+    view.querySelector('#copy-latest-card')?.addEventListener('click', () => copy(cardText(last)));
+    for (const button of view.querySelectorAll('[data-copy-issued]')) {
+      button.onclick = () => copy(cardText(ownHistory[Number(button.dataset.copyIssued)]));
+    }
     for (const button of view.querySelectorAll('[data-copy-promo]')) {
       button.onclick = () => copy(codes[Number(button.dataset.copyPromo)]);
     }
