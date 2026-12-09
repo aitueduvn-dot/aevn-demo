@@ -927,6 +927,8 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
   globalThis.AEVNVision={scan};
 })();
 </script>
+<script src="./card-workbook.js"></script>
+<script src="./card-vault.js"></script>
 <script id="aevn-ui">
 (() => {
   'use strict';
@@ -2425,12 +2427,26 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     }finally{await app.delete().catch(()=>{});}
   }
 
+  function renderCardVault() {
+    void runShared(async service=>{
+      const user=await organizerUser(service);
+      if(!user)return ()=>showAccessLogin('admin');
+      const role=await service.owners.doc(user.uid).get({source:'server'});
+      if(!role.exists)return ()=>showAccessLogin('admin');
+      const level=adminLevelOf(role.data());
+      const data=await window.AEVNCardVault.load(service,user.uid,level);
+      return ()=>window.AEVNCardVault({service,uid:user.uid,level,data,view,heading,card,table,escape,
+        input,btn,link,actions,confirmAction,notice,route});
+    },'Quản lý thẻ và code');
+  }
+
   function settings() {
     const configAtOpen=configurationRevision;
     view.innerHTML = heading('Cài đặt', 'Quản lý công thức, danh mục và sao lưu JSON.') + '<div class="stack">' +
       (offlineUse?card('Danh sách Firebase', firebaseControls(),
         'Nhập tên trong game, ID game và điểm cũ trực tiếp. Các mục đã sửa trên thiết bị được giữ lại. Dùng Nhập JSON để nạp bản chuyển đổi có chỉ số quân bị.'):'') +
       (signedAdminLevel===1?card('Quản lý Admin',link('Tài khoản Admin','#admin-accounts')):'')+
+      (accessMode==='admin'?card('Kho thẻ và code',link('Quản lý thẻ và code','#cards')):'')+
       card('Sao lưu dữ liệu', '<div class="row">' + btn('Xuất JSON', 'type="button" id="export"') +
         btn('Nạp hai hồ sơ mẫu', 'type="button" id="demo"', 'alt') + '</div>' +
         '<form id="import" class="actions"><label class="field">Tệp sao lưu AEVN V1 hoặc bản xuất thành viên Firebase' +
@@ -2634,7 +2650,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       const level=adminLevelOf(snapshot.data());
       if(level===signedAdminLevel)return;
       signedAdminLevel=level;
-      if(location.hash==='#admin-accounts'||location.hash==='#settings')route();
+      if(['#admin-accounts','#settings','#cards'].includes(location.hash))route();
       else navAccess(location.hash.slice(1));
     },()=>{});
   }
@@ -2836,7 +2852,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
           if(!form.isConnected){await service.auth.signOut();return;}
           await loadSharedState('admin');
           rememberAccess('admin');watchAdminRole(service,result.user.uid,role.data());watchAdmin();
-          if(eventDestination||original.startsWith('#organizer')||original==='#fund'||original==='#admin-accounts'||original==='#events'||original.startsWith('#event/'))route();
+          if(eventDestination||original.startsWith('#organizer')||original==='#fund'||original==='#admin-accounts'||original==='#cards'||original==='#events'||original.startsWith('#event/'))route();
           else go('#home');
           notice();
         }else{
@@ -3050,8 +3066,9 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     if (route === 'login') { showAccessLogin(); return; }
     if (route === 'fund') { renderFund(); return; }
     if (route === 'admin-accounts' && accessMode === 'admin') { renderAdminAccounts(); return; }
+    if (route === 'cards' && accessMode === 'admin') { renderCardVault(); return; }
     const publicEvent = route === 'join' || route.startsWith('join/');
-    if (accessMode === 'guest') { showAccessLogin(route.startsWith('organizer')||route.startsWith('event/')||route==='events'||route==='admin-accounts' ? 'admin' : 'member'); return; }
+    if (accessMode === 'guest') { showAccessLogin(route.startsWith('organizer')||route.startsWith('event/')||route==='events'||route==='admin-accounts'||route==='cards' ? 'admin' : 'member'); return; }
     if (!publicEvent && accessMode === 'member') {
       if(route==='profile'||route==='profile/anh') openMemberProfile(route==='profile/anh');
       else if(route==='guild') renderGuild();
