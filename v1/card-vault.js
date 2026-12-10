@@ -2,6 +2,7 @@
   'use strict';
   const root = service => service.db.collection('aevnV1Shared').doc('v1');
   const server = { source: 'server' };
+  const promoStatus = { available: 'Chưa sử dụng', used: 'Đã sử dụng', expired: 'Code quá hạn' };
   const amount = value => value.toLocaleString('vi-VN') + ' ₫';
   const expiry = stamp => new Intl.DateTimeFormat('vi-VN', {
     timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric'
@@ -85,7 +86,7 @@
     return {
       stock: stock.docs.map(doc => ({ id: doc.id, ...doc.data() })).sort((a, b) => a.value - b.value),
       cards: cards.docs.map(doc => doc.data()),
-      codes: codes.docs.map(doc => doc.data().code),
+      codes: codes.docs.map(doc => ({ ref: doc.ref, status: 'available', ...doc.data() })),
       last
     };
   }
@@ -126,20 +127,62 @@
             amount(record.value), expiry(record.expiresAt),
             btn('Copy Code và Serial', 'type="button" data-copy-issued="' + index + '"', 'alt small')]),
           'Bạn chưa xuất thẻ nào.'))) +
-      card('Danh sách Code', table(['STT', 'Mã Code', 'Sao chép'], codes.map((code, index) =>
-        [index + 1, escape(code), btn('Copy mã', 'type="button" data-copy-promo="' + index + '"', 'alt small')]), 'Chưa có Code.')) +
-      '</div>';
+      card('Danh sách Code', table(['STT', 'Mã Code', 'Tình trạng', 'Sao chép'], codes.map((record, index) =>
+        [index + 1, escape(record.code), promoStatus[record.status], record.status === 'available'
+          ? btn('Copy mã', 'type="button" data-copy-promo="' + index + '"', 'alt small')
+          : '—']), 'Chưa có Code.')) + '</div>' +
+      '<dialog id="promo-confirm" aria-labelledby="promo-confirm-title"><form method="dialog">' +
+      '<h2 id="promo-confirm-title">Cập nhật tình trạng code</h2><p id="promo-confirm-text">Chọn tình trạng của mã này.</p>' +
+      '<div class="row actions"><button class="btn alt" value="cancel" autofocus>Đóng</button>' +
+      '<button class="btn" value="used">Đã sử dụng</button>' +
+      '<button class="btn alt" value="expired">Code quá hạn</button></div></form></dialog>';
 
     async function copy(value) {
-      try { await navigator.clipboard.writeText(value); notice('Đã sao chép.'); }
-      catch { notice('Trình duyệt chưa cho phép sao chép. Có thể chọn và sao chép nội dung đang hiển thị.', true); }
+      try {
+        await navigator.clipboard.writeText(value);
+        notice('Đã sao chép.');
+        return true;
+      } catch {
+        notice('Trình duyệt chưa cho phép sao chép. Có thể chọn và sao chép nội dung đang hiển thị.', true);
+        return false;
+      }
     }
     view.querySelector('#copy-latest-card')?.addEventListener('click', () => copy(cardText(last)));
     for (const button of view.querySelectorAll('[data-copy-issued]')) {
       button.onclick = () => copy(cardText(ownHistory[Number(button.dataset.copyIssued)]));
     }
+    const promoDialog = view.querySelector('#promo-confirm');
+    const promoMessage = promoDialog.querySelector('#promo-confirm-text');
     for (const button of view.querySelectorAll('[data-copy-promo]')) {
-      button.onclick = () => copy(codes[Number(button.dataset.copyPromo)]);
+      button.onclick = async () => {
+        const record = codes[Number(button.dataset.copyPromo)];
+        const copied = copy(record.code);
+        promoDialog.returnValue = 'cancel';
+        promoMessage.textContent = 'Chọn tình trạng của mã này.';
+        promoDialog.showModal();
+        const status = await new Promise(resolve => {
+          promoDialog.addEventListener('close', () => resolve(promoDialog.returnValue), { once: true });
+          void copied.then(success => {
+            if (promoDialog.open && !success) promoMessage.textContent = 'Chưa sao chép được mã. Bạn vẫn có thể cập nhật tình trạng.';
+          });
+        });
+        if (!['used', 'expired'].includes(status)) return;
+        button.disabled = true;
+        try {
+          const saved = await service.db.runTransaction(async tx => {
+            const snapshot = await tx.get(record.ref);
+            if (!snapshot.exists || (snapshot.data().status ?? 'available') !== 'available') return false;
+            tx.update(record.ref, { status, updatedAt: service.value.serverTimestamp(), updatedBy: uid });
+            return true;
+          });
+          if (button.isConnected) {
+            route();
+            notice(saved ? 'Đã cập nhật mã thành “' + promoStatus[status] + '”.' : 'Mã đã được cập nhật ở thiết bị khác.');
+          }
+        } catch {
+          if (button.isConnected) notice('Chưa lưu được tình trạng mã. Vui lòng thử lại.', true);
+        } finally { button.disabled = false; }
+      };
     }
     const issue = view.querySelector('#issue-card');
     issue?.addEventListener('submit', async event => {
