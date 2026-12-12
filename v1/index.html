@@ -2440,12 +2440,70 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     },'Quản lý thẻ và code');
   }
 
+  function renderAdminPassword() {
+    void runShared(async service=>{
+      const user=await organizerUser(service);
+      if(!user?.email)return ()=>showAccessLogin('admin');
+      return ()=>{
+        view.innerHTML=heading('Đổi mật khẩu','',link('Về Cài đặt','#settings','alt'))+
+          card('Mật khẩu tài khoản Admin','<form id="admin-password-form">'+fields(
+            input('Mật khẩu hiện tại','currentPassword','','required autocomplete="current-password"','password')+
+            input('Mật khẩu mới','newPassword','','required minlength="6" maxlength="128" autocomplete="new-password"','password')+
+            input('Nhập lại mật khẩu mới','confirmPassword','','required minlength="6" maxlength="128" autocomplete="new-password"','password'))+
+            actions(btn('Lưu mật khẩu mới'))+'</form>','Mật khẩu mới cần ít nhất 6 ký tự.');
+        const form=q('#admin-password-form');
+        form.onsubmit=async event=>{
+          event.preventDefault();
+          const data=new FormData(form);
+          const currentPassword=String(data.get('currentPassword'));
+          const newPassword=String(data.get('newPassword'));
+          if(newPassword!==data.get('confirmPassword')){
+            notice('Hai lần nhập mật khẩu mới chưa khớp.',true);
+            form.elements.confirmPassword.focus();
+            return;
+          }
+          if(newPassword===currentPassword){
+            notice('Vui lòng chọn mật khẩu mới khác mật khẩu hiện tại.',true);
+            return;
+          }
+          const button=form.querySelector('button');
+          button.disabled=true;
+          notice();
+          try{
+            if(service.auth.currentUser?.uid!==user.uid)throw new Error('Phiên đăng nhập đã thay đổi. Vui lòng đăng nhập lại.');
+            const credential=firebase.auth.EmailAuthProvider.credential(user.email,currentPassword);
+            await user.reauthenticateWithCredential(credential);
+            if(!form.isConnected||service.auth.currentUser?.uid!==user.uid)return;
+            await user.updatePassword(newPassword);
+            if(form.isConnected){
+              form.reset();
+              notice('Đã đổi mật khẩu Admin.');
+            }
+          }catch(error){
+            const messages={
+              'auth/wrong-password':'Mật khẩu hiện tại chưa đúng.',
+              'auth/invalid-credential':'Mật khẩu hiện tại chưa đúng.',
+              'auth/invalid-login-credentials':'Mật khẩu hiện tại chưa đúng.',
+              'auth/weak-password':'Mật khẩu mới chưa đáp ứng yêu cầu bảo mật.',
+              'auth/password-does-not-meet-requirements':'Mật khẩu mới chưa đáp ứng yêu cầu bảo mật.',
+              'auth/too-many-requests':'Đã thử quá nhiều lần. Vui lòng thử lại sau.',
+              'auth/network-request-failed':'Kết nối bị gián đoạn khi đổi mật khẩu.',
+              'auth/user-token-expired':'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
+            };
+            if(form.isConnected)notice(messages[error.code]||'Chưa đổi được mật khẩu. Vui lòng đăng nhập lại và thử lại.',true);
+          }finally{button.disabled=false;}
+        };
+      };
+    },'Đổi mật khẩu');
+  }
+
   function settings() {
     const configAtOpen=configurationRevision;
     view.innerHTML = heading('Cài đặt', 'Quản lý công thức, danh mục và sao lưu JSON.') + '<div class="stack">' +
       (offlineUse?card('Danh sách Firebase', firebaseControls(),
         'Nhập tên trong game, ID game và điểm cũ trực tiếp. Các mục đã sửa trên thiết bị được giữ lại. Dùng Nhập JSON để nạp bản chuyển đổi có chỉ số quân bị.'):'') +
       (signedAdminLevel===1?card('Quản lý Admin',link('Tài khoản Admin','#admin-accounts')):'')+
+      (accessMode==='admin'?card('Tài khoản của tôi',link('Đổi mật khẩu','#admin-password')):'')+
       (accessMode==='admin'?card('Kho thẻ và code',link('Quản lý thẻ và code','#cards')):'')+
       card('Sao lưu dữ liệu', '<div class="row">' + btn('Xuất JSON', 'type="button" id="export"') +
         btn('Nạp hai hồ sơ mẫu', 'type="button" id="demo"', 'alt') + '</div>' +
@@ -2852,7 +2910,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
           if(!form.isConnected){await service.auth.signOut();return;}
           await loadSharedState('admin');
           rememberAccess('admin');watchAdminRole(service,result.user.uid,role.data());watchAdmin();
-          if(eventDestination||original.startsWith('#organizer')||original==='#fund'||original==='#admin-accounts'||original==='#cards'||original==='#events'||original.startsWith('#event/'))route();
+          if(eventDestination||original.startsWith('#organizer')||original==='#fund'||original==='#admin-accounts'||original==='#admin-password'||original==='#cards'||original==='#events'||original.startsWith('#event/'))route();
           else go('#home');
           notice();
         }else{
@@ -3066,9 +3124,10 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     if (route === 'login') { showAccessLogin(); return; }
     if (route === 'fund') { renderFund(); return; }
     if (route === 'admin-accounts' && accessMode === 'admin') { renderAdminAccounts(); return; }
+    if (route === 'admin-password' && accessMode === 'admin') { renderAdminPassword(); return; }
     if (route === 'cards' && accessMode === 'admin') { renderCardVault(); return; }
     const publicEvent = route === 'join' || route.startsWith('join/');
-    if (accessMode === 'guest') { showAccessLogin(route.startsWith('organizer')||route.startsWith('event/')||route==='events'||route==='admin-accounts'||route==='cards' ? 'admin' : 'member'); return; }
+    if (accessMode === 'guest') { showAccessLogin(route.startsWith('organizer')||route.startsWith('event/')||route==='events'||route==='admin-accounts'||route==='admin-password'||route==='cards' ? 'admin' : 'member'); return; }
     if (!publicEvent && accessMode === 'member') {
       if(route==='profile'||route==='profile/anh') openMemberProfile(route==='profile/anh');
       else if(route==='guild') renderGuild();
