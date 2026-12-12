@@ -4,9 +4,27 @@
   const server = { source: 'server' };
   const promoStatus = { available: 'Chưa sử dụng', used: 'Đã sử dụng', expired: 'Code quá hạn' };
   const amount = value => value.toLocaleString('vi-VN') + ' ₫';
-  const expiry = stamp => new Intl.DateTimeFormat('vi-VN', {
+  const expiry = stamp => stamp == null ? 'Chưa nhập' : new Intl.DateTimeFormat('vi-VN', {
     timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric'
   }).format(new Date(stamp.toMillis() - 1));
+
+  const cardTypes = { voin: 'Voin', scoin: 'Scoin' };
+  const denominations = [50000, 100000, 200000, 500000];
+  const typeSelect = required => '<label class="field">Loại thẻ<select name="cardType"'+(required?' required':'')+
+    '><option value="">Chọn loại thẻ</option><option value="voin">Voin</option><option value="scoin">Scoin</option></select></label>';
+  const isExpired = (stamp, now) => stamp != null && stamp.toMillis() <= now;
+
+  function parsePastedCard(text) {
+    const code = text.match(/^\s*(?:mã thẻ|mã code)\s*:\s*([a-z0-9-]{1,100})[ \t]*\\?[ \t]*$/gim);
+    const serial = text.match(/^\s*(?:số\s+)?serial\s*:\s*([a-z0-9-]{1,100})[ \t]*\\?[ \t]*$/gim);
+    if (code?.length !== 1 || serial?.length !== 1) {
+      throw Error('Dán đúng một thẻ với hai dòng Mã thẻ và Serial.');
+    }
+    return {
+      code: code[0].split(':')[1].trim().replace(/\\$/, '').trim(),
+      serial: serial[0].split(':')[1].trim().replace(/\\$/, '').trim()
+    };
+  }
 
   async function fingerprint(value) {
     const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
@@ -28,7 +46,7 @@
       if (known.some(snapshot => snapshot.exists)) return false;
       const queue = inventory.data()?.queue ?? [];
       if (queue.length >= 2000) throw Error('Kho mệnh giá ' + amount(record.value) + ' đã đạt 2.000 thẻ chờ xử lý.');
-      const expiresAt = service.timestamp.fromDate(record.expiresAt);
+      const expiresAt = record.expiresAt ? service.timestamp.fromDate(record.expiresAt) : null;
       tx.set(card, { ...record, expiresAt, stock: id, status: 'pending', importedAt: service.value.serverTimestamp() });
       refs.forEach(ref => tx.set(ref, { cardId: card.id }));
       tx.set(stock, { value: record.value, queue: [...queue, { id: card.id, expiresAt }] });
@@ -56,7 +74,7 @@
         if (!queue.length) return 'empty';
         const [head, ...remaining] = queue;
         const card = base.collection('cards').doc(head.id);
-        const expired = head.expiresAt.toMillis() <= Date.now();
+        const expired = isExpired(head.expiresAt, Date.now());
         tx.update(stock, { queue: remaining });
         if (expired) {
           tx.update(card, { status: 'expired' });
@@ -99,7 +117,7 @@
       if (record.status === 'issued') issuedByValue.set(record.value, (issuedByValue.get(record.value) || 0) + 1);
     }
     const now = Date.now();
-    const report = stock.map(row => ({ ...row, remaining: row.queue.filter(entry => entry.expiresAt.toMillis() > now).length }));
+    const report = stock.map(row => ({ ...row, remaining: row.queue.filter(entry => !isExpired(entry.expiresAt, now)).length }));
     const options = report.filter(row => row.remaining > 0).map(row =>
       '<option value="' + escape(row.id) + '">' + amount(row.value) + ' · ' + row.remaining + ' thẻ</option>').join('');
     const cardText = record => 'Mã Code: ' + record.code + '\nSố Serial: ' + record.serial;
@@ -109,21 +127,30 @@
     const reportRows = report.map(row => [amount(row.value), row.remaining,
       ...(level === 1 ? [issuedByValue.get(row.value) || 0] : [])]);
     view.innerHTML = heading('Quản lý thẻ và code', '', link('Về Cài đặt', '#settings', 'alt')) + '<div class="stack">' +
-      card('Báo cáo theo mệnh giá', table(['Mệnh giá', 'Tồn còn hạn', ...(level === 1 ? ['Đã xuất'] : [])], reportRows, 'Chưa có thẻ trong kho.')) +
+      card('Báo cáo theo mệnh giá', table(['Mệnh giá', 'Tồn có thể xuất', ...(level === 1 ? ['Đã xuất'] : [])], reportRows, 'Chưa có thẻ trong kho.')) +
       card('Xuất thẻ', (options ? '<form id="issue-card"><label class="field">Mệnh giá<select name="stock">' +
-        options + '</select></label>' + actions(btn('Xuất 1 thẻ')) + '</form>' : '<p class="empty">Chưa có thẻ còn hạn để xuất.</p>') +
+        options + '</select></label>' + actions(btn('Xuất 1 thẻ')) + '</form>' : '<p class="empty">Chưa có thẻ để xuất.</p>') +
         (last ? '<div class="actions"><strong>Thẻ vừa xuất của bạn</strong><p>' + escape(amount(last.value)) +
-          ' · Hạn ' + escape(expiry(last.expiresAt)) + '</p><p><code>' + escape(last.code) + '</code><br><code>' +
+          ' · ' + escape(cardTypes[last.cardType] || 'Chưa rõ loại') + ' · Hạn ' + escape(expiry(last.expiresAt)) + '</p><p><code>' + escape(last.code) + '</code><br><code>' +
           escape(last.serial) + '</code></p>' + btn('Copy Mã Code và Số Serial', 'type="button" id="copy-latest-card"', 'alt') + '</div>' : '')) +
       (level === 1 ? card('Cập nhật từ Excel', '<form id="import-card-file">' +
         input('Tệp Excel có trang Thẻ hoặc Code', 'file', '', 'required accept=".xlsx"', 'file') +
-        actions(btn('Kiểm tra và nhập')) + '</form>', 'Thẻ mới được thêm theo thứ tự dòng trong tệp. Code hoặc Serial đã nhập được bỏ qua.') +
-        card('Danh sách thẻ', table(['STT', 'Mã Code', 'Số Serial', 'Mệnh giá', 'Hạn sử dụng', 'Tình trạng'],
-          cards.map((record, index) => [index + 1, escape(record.code), escape(record.serial), amount(record.value),
+        typeSelect(false) + actions(btn('Kiểm tra và nhập')) + '</form>',
+        'Loại thẻ áp dụng cho toàn bộ thẻ trong lần nhập. Code hoặc Serial đã nhập được bỏ qua.') +
+        card('Nhập thẻ bằng cách dán', '<form id="paste-card-form">'+
+          '<label class="field">Nội dung thẻ<textarea name="pasted" rows="3" required maxlength="500" '+
+          'placeholder="Mã thẻ: …&#10;Serial: …"></textarea></label>'+
+          btn('Dán code','type="button" id="paste-card-text"','alt')+
+          typeSelect(true)+'<label class="field">Mệnh giá<select name="denomination" required><option value="">Chọn mệnh giá</option>'+
+          denominations.map(value=>'<option value="'+value+'">'+amount(value)+'</option>').join('')+'</select></label>'+
+          input('Hạn sử dụng (tùy chọn)','expiry','','','date')+
+          actions(btn('Lưu thẻ'))+'</form>') +
+        card('Danh sách thẻ', table(['STT', 'Mã Code', 'Số Serial', 'Loại thẻ', 'Mệnh giá', 'Hạn sử dụng', 'Tình trạng'],
+          cards.map((record, index) => [index + 1, escape(record.code), escape(record.serial), cardTypes[record.cardType] || '—', amount(record.value),
             expiry(record.expiresAt), record.status === 'issued' ? 'Đã xuất' :
-              record.expiresAt.toMillis() <= now ? 'Hết hạn' : 'Còn tồn']), 'Chưa có thẻ.')) :
-        card('Thẻ bạn đã xuất', table(['STT', 'Mã Code', 'Số Serial', 'Mệnh giá', 'Hạn sử dụng', 'Sao chép'],
-          ownHistory.map((record, index) => [index + 1, escape(record.code), escape(record.serial),
+              isExpired(record.expiresAt, now) ? 'Hết hạn' : 'Còn tồn']), 'Chưa có thẻ.')) :
+        card('Thẻ bạn đã xuất', table(['STT', 'Mã Code', 'Số Serial', 'Loại thẻ', 'Mệnh giá', 'Hạn sử dụng', 'Sao chép'],
+          ownHistory.map((record, index) => [index + 1, escape(record.code), escape(record.serial), cardTypes[record.cardType] || '—',
             amount(record.value), expiry(record.expiresAt),
             btn('Copy Code và Serial', 'type="button" data-copy-issued="' + index + '"', 'alt small')]),
           'Bạn chưa xuất thẻ nào.'))) +
@@ -198,6 +225,43 @@
       } catch { if (issue.isConnected) notice('Chưa hoàn tất xuất thẻ. Mở lại màn hình để kiểm tra thẻ vừa xuất.', true); }
       finally { button.disabled = false; }
     });
+    const pasteForm = view.querySelector('#paste-card-form');
+    pasteForm?.querySelector('#paste-card-text').addEventListener('click', async () => {
+      const box = pasteForm.elements.pasted;
+      try {
+        if (typeof navigator.clipboard?.readText !== 'function') throw Error();
+        const text = await navigator.clipboard.readText();
+        if (!text.trim()) throw Error();
+        if (box.isConnected) { box.value = text; box.focus(); }
+      } catch {
+        if (box.isConnected) {
+          box.focus();
+          notice('Hãy dán nội dung đã sao chép vào ô Nội dung thẻ.');
+        }
+      }
+    });
+    pasteForm?.addEventListener('submit', async event => {
+      event.preventDefault();
+      const data = new FormData(pasteForm);
+      const button = pasteForm.querySelector('button:not([type="button"])');
+      button.disabled = true;
+      try {
+        const record = parsePastedCard(String(data.get('pasted')).normalize('NFC'));
+        const cardType = data.get('cardType'), value = Number(data.get('denomination'));
+        if (!Object.hasOwn(cardTypes, cardType) || !denominations.includes(value)) throw Error('Chọn loại thẻ và mệnh giá.');
+        const day = String(data.get('expiry'));
+        const expiresAt = day ? new Date(day + 'T17:00:00Z') : null;
+        if (expiresAt && !Number.isFinite(+expiresAt)) throw Error('Hạn sử dụng chưa hợp lệ.');
+        const saved = await importCard(service, { ...record, cardType, value, expiresAt });
+        if (pasteForm.isConnected) {
+          if (saved) route();
+          notice(saved ? 'Đã lưu thẻ '+cardTypes[cardType]+' vào kho.' : 'Mã thẻ hoặc Serial đã có trong kho.', !saved);
+        }
+      } catch (error) {
+        if (pasteForm.isConnected) notice(error.message, true);
+      } finally { button.disabled = false; }
+    });
+
     const importer = view.querySelector('#import-card-file');
     importer?.addEventListener('submit', async event => {
       event.preventDefault();
@@ -205,12 +269,15 @@
       button.disabled = true;
       let addedCards = 0, addedCodes = 0, duplicates = 0;
       try {
-        const source = await window.AEVNCardWorkbook.read(new FormData(importer).get('file'));
+        const data = new FormData(importer);
+        const source = await window.AEVNCardWorkbook.read(data.get('file'));
+        const cardType = data.get('cardType');
+        if (source.cards.length && !Object.hasOwn(cardTypes, cardType)) throw Error('Chọn Voin hoặc Scoin trước khi nhập thẻ từ Excel.');
         if (!importer.isConnected || !await confirmAction('Nhập kho từ Excel?',
           'Tìm thấy ' + source.cards.length + ' thẻ và ' + source.codes.length + ' code trong tệp.', 'Nhập vào kho', true)) return;
         button.textContent = 'Đang nhập…';
         for (const entry of source.cards) {
-          if (await importCard(service, entry)) addedCards++;
+          if (await importCard(service, { ...entry, cardType })) addedCards++;
           else duplicates++;
         }
         for (const code of source.codes) {
