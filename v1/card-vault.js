@@ -26,6 +26,17 @@
     };
   }
 
+  const dayInVietnam = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit'
+  });
+  const statusLabels = { used: 'Đã sử dụng', stock: 'Tồn kho', expired: 'Hết hạn' };
+
+  function listStatus(record, now) {
+    if (record.status === 'issued') return 'used';
+    if (record.status === 'expired' || isExpired(record.expiresAt, now)) return 'expired';
+    return 'stock';
+  }
+
   async function fingerprint(value) {
     const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
     return [...new Uint8Array(bytes)].map(byte => byte.toString(16).padStart(2, '0')).join('');
@@ -145,10 +156,13 @@
           denominations.map(value=>'<option value="'+value+'">'+amount(value)+'</option>').join('')+'</select></label>'+
           input('Hạn sử dụng (tùy chọn)','expiry','','','date')+
           actions(btn('Lưu thẻ'))+'</form>') +
-        card('Danh sách thẻ', table(['STT', 'Mã Code', 'Số Serial', 'Loại thẻ', 'Mệnh giá', 'Hạn sử dụng', 'Tình trạng'],
-          cards.map((record, index) => [index + 1, escape(record.code), escape(record.serial), cardTypes[record.cardType] || '—', amount(record.value),
-            expiry(record.expiresAt), record.status === 'issued' ? 'Đã xuất' :
-              isExpired(record.expiresAt, now) ? 'Hết hạn' : 'Còn tồn']), 'Chưa có thẻ.')) :
+        card('Danh sách thẻ', '<div class="fields" id="card-list-filters">'+
+          '<label class="field">Tình trạng<select name="status"><option value="all">Tất cả</option>'+
+          '<option value="used">Đã sử dụng</option><option value="stock">Tồn kho</option></select></label>'+
+          input('Nhập từ ngày','from','','','date')+
+          input('Nhập đến ngày','to','','','date')+
+          '</div><div id="filtered-cards" class="actions"></div>',
+          'Bộ lọc tính theo ngày nhập kho. “Đã sử dụng” là thẻ đã xuất khỏi kho.') :
         card('Thẻ bạn đã xuất', table(['STT', 'Mã Code', 'Số Serial', 'Loại thẻ', 'Mệnh giá', 'Hạn sử dụng', 'Sao chép'],
           ownHistory.map((record, index) => [index + 1, escape(record.code), escape(record.serial), cardTypes[record.cardType] || '—',
             amount(record.value), expiry(record.expiresAt),
@@ -163,6 +177,37 @@
       '<div class="row actions"><button class="btn alt" value="cancel" autofocus>Đóng</button>' +
       '<button class="btn" value="used">Đã sử dụng</button>' +
       '<button class="btn alt" value="expired">Code quá hạn</button></div></form></dialog>';
+
+    const filterPanel = view.querySelector('#card-list-filters');
+    if (filterPanel) {
+      const status = filterPanel.querySelector('[name="status"]');
+      const from = filterPanel.querySelector('[name="from"]');
+      const to = filterPanel.querySelector('[name="to"]');
+      const results = view.querySelector('#filtered-cards');
+      const entries = cards.map(record => ({
+        record, day: dayInVietnam.format(record.importedAt.toMillis()), status: listStatus(record, now)
+      }));
+      const today = dayInVietnam.format(now);
+      from.value = entries.find(entry=>entry.status === 'stock')?.day ?? entries[0]?.day ?? today;
+      to.value = today;
+
+      function showMatchingCards() {
+        const invalidRange = from.value && to.value && from.value > to.value;
+        const matches = invalidRange ? [] : entries.filter(entry =>
+          (status.value === 'all' || entry.status === status.value) &&
+          (!from.value || entry.day >= from.value) &&
+          (!to.value || entry.day <= to.value)
+        );
+        results.innerHTML = table(['STT', 'Mã Code', 'Số Serial', 'Loại thẻ', 'Mệnh giá', 'Ngày nhập', 'Hạn sử dụng', 'Tình trạng'],
+          matches.map(({record, day, status}, index) => [
+            index + 1, escape(record.code), escape(record.serial), cardTypes[record.cardType] || '—',
+            amount(record.value), day.split('-').reverse().join('/'), expiry(record.expiresAt), statusLabels[status]
+          ]),
+          invalidRange ? 'Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.' : 'Không có thẻ phù hợp với bộ lọc.');
+      }
+      filterPanel.addEventListener('input', showMatchingCards);
+      showMatchingCards();
+    }
 
     async function copy(value) {
       try {
