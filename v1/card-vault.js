@@ -29,6 +29,11 @@
   const dayInVietnam = new Intl.DateTimeFormat('sv-SE', {
     timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit'
   });
+  const issuedTimeInVietnam = new Intl.DateTimeFormat('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+  });
+  const username = email => email.replace(/@data-aevn[.]firebaseapp[.]com$/i, '');
   const statusLabels = { used: 'Đã sử dụng', stock: 'Tồn kho', expired: 'Hết hạn' };
 
   function listStatus(record, now) {
@@ -104,25 +109,37 @@
     const cardsRef = base.collection('cards');
     const cardQuery = level === 1 ? cardsRef.orderBy('importedAt') :
       cardsRef.where('issuedBy', '==', uid).where('status', '==', 'issued');
-    const [stock, codes, latest, cards] = await Promise.all([
+    const [stock, codes, latest, cards, owners] = await Promise.all([
       base.collection('cardStock').get(server),
       base.collection('promoCodes').orderBy('importedAt').get(server),
       base.collection('latestCards').doc(uid).get(server),
-      cardQuery.get(server)
+      cardQuery.get(server),
+      level === 1 ? service.owners.get(server) : null
     ]);
+    const issuerNames = new Map();
+    for (const owner of owners?.docs ?? []) {
+      const email = owner.data().email;
+      if (typeof email === 'string' && email) issuerNames.set(owner.id, username(email));
+    }
+    const currentEmail = service.auth.currentUser?.email;
+    if (service.auth.currentUser?.uid === uid && currentEmail) issuerNames.set(uid, username(currentEmail));
     const lastId = latest.data()?.cardId;
     const last = lastId ? (await base.collection('cards').doc(lastId).get(server)).data() : null;
     return {
       stock: stock.docs.map(doc => ({ id: doc.id, ...doc.data() })).sort((a, b) => a.value - b.value),
       cards: cards.docs.map(doc => doc.data()),
       codes: codes.docs.map(doc => ({ ref: doc.ref, status: 'available', ...doc.data() })),
-      last
+      last, issuerNames
     };
   }
 
   window.AEVNCardVault = function ({ service, uid, level, data, view, heading, card, table, escape,
     input, btn, link, actions, confirmAction, notice, route }) {
-    const { stock, cards, codes, last } = data;
+    const { stock, cards, codes, last, issuerNames } = data;
+    const issuedAt = record => record.issuedAt?.toMillis();
+    const issuedTime = record => Number.isFinite(issuedAt(record))
+      ? issuedTimeInVietnam.format(issuedAt(record)) : '—';
+    const issuedUser = record => escape(issuerNames.get(record.issuedBy) || record.issuedBy || '—');
     const issuedByValue = new Map();
     for (const record of cards) {
       if (record.status === 'issued') issuedByValue.set(record.value, (issuedByValue.get(record.value) || 0) + 1);
@@ -133,7 +150,7 @@
       '<option value="' + escape(row.id) + '">' + amount(row.value) + ' · ' + row.remaining + ' thẻ</option>').join('');
     const cardText = record => 'Mã Code: ' + record.code + '\nSố Serial: ' + record.serial;
     const ownHistory = level === 2
-      ? [...cards].sort((a, b) => b.issuedAt.toMillis() - a.issuedAt.toMillis())
+      ? [...cards].sort((a, b) => (issuedAt(b) ?? 0) - (issuedAt(a) ?? 0))
       : [];
     const reportRows = report.map(row => [amount(row.value), row.remaining,
       ...(level === 1 ? [issuedByValue.get(row.value) || 0] : [])]);
@@ -163,9 +180,9 @@
           input('Nhập đến ngày','to','','','date')+
           '</div><div id="filtered-cards" class="actions"></div>',
           'Bộ lọc tính theo ngày nhập kho. “Đã sử dụng” là thẻ đã xuất khỏi kho.') :
-        card('Thẻ bạn đã xuất', table(['STT', 'Mã Code', 'Số Serial', 'Loại thẻ', 'Mệnh giá', 'Hạn sử dụng', 'Sao chép'],
+        card('Thẻ bạn đã xuất', table(['STT', 'Mã Code', 'Số Serial', 'Loại thẻ', 'Mệnh giá', 'Hạn sử dụng', 'Người xuất', 'Thời gian xuất', 'Sao chép'],
           ownHistory.map((record, index) => [index + 1, escape(record.code), escape(record.serial), cardTypes[record.cardType] || '—',
-            amount(record.value), expiry(record.expiresAt),
+            amount(record.value), expiry(record.expiresAt), issuedUser(record), issuedTime(record),
             btn('Copy Code và Serial', 'type="button" data-copy-issued="' + index + '"', 'alt small')]),
           'Bạn chưa xuất thẻ nào.'))) +
       card('Danh sách Code', table(['STT', 'Mã Code', 'Tình trạng', 'Sao chép'], codes.map((record, index) =>
@@ -198,10 +215,11 @@
           (!from.value || entry.day >= from.value) &&
           (!to.value || entry.day <= to.value)
         );
-        results.innerHTML = table(['STT', 'Mã Code', 'Số Serial', 'Loại thẻ', 'Mệnh giá', 'Ngày nhập', 'Hạn sử dụng', 'Tình trạng'],
+        results.innerHTML = table(['STT', 'Mã Code', 'Số Serial', 'Loại thẻ', 'Mệnh giá', 'Ngày nhập', 'Hạn sử dụng', 'Tình trạng', 'Người xuất', 'Thời gian xuất'],
           matches.map(({record, day, status}, index) => [
             index + 1, escape(record.code), escape(record.serial), cardTypes[record.cardType] || '—',
-            amount(record.value), day.split('-').reverse().join('/'), expiry(record.expiresAt), statusLabels[status]
+            amount(record.value), day.split('-').reverse().join('/'), expiry(record.expiresAt), statusLabels[status],
+            issuedUser(record), issuedTime(record)
           ]),
           invalidRange ? 'Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.' : 'Không có thẻ phù hợp với bộ lọc.');
       }
