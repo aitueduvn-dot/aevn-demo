@@ -2366,8 +2366,11 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
           const record=doc.data();
           const account=record.email||(doc.id===current.uid?current.email:doc.id);
           const level=adminLevelOf(record);
+          const cardPermission=level===1?'Toàn quyền':
+            '<div class="row">'+(record.cardAccess===true?'Đã cấp':'Chưa cấp')+
+            btn(record.cardAccess===true?'Thu hồi quyền':'Cấp quyền','type="button" data-card-access="'+escape(doc.id)+'"','alt small')+'</div>';
           return [escape(account.replace(/@data-aevn[.]firebaseapp[.]com$/,'')),
-            'Cấp '+level,doc.id===current.uid?'Tài khoản của bạn':
+            'Cấp '+level,cardPermission,doc.id===current.uid?'Tài khoản của bạn':
               btn(level===1?'Hạ xuống cấp 2':'Nâng lên cấp 1','type="button" data-admin-id="'+escape(doc.id)+'"','alt small')];
         });
         view.innerHTML=heading('Tài khoản Admin','',link('Về Cài đặt','#settings','alt'))+'<div class="stack">'+
@@ -2376,7 +2379,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
             input('Mật khẩu','password','','required minlength="6" maxlength="128" autocomplete="new-password"','password')+
             '<label class="field">Cấp quyền<select name="level">'+levelOptions+'</select></label>')+
             actions(btn('Tạo tài khoản'))+'</form>')+
-          card('Danh sách Admin',table(['Tài khoản','Cấp','Thao tác'],rows))+'</div>';
+          card('Danh sách Admin',table(['Tài khoản','Cấp','Xuất thẻ và code','Thao tác'],rows))+'</div>';
         const form=q('#create-admin');
         form.onsubmit=async event=>{
           event.preventDefault();
@@ -2392,6 +2395,24 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
             if(form.isConnected)notice(error.code==='auth/email-already-in-use'?'Tên đăng nhập này đã được sử dụng.':error.message,true);
           }finally{button.disabled=false;}
         };
+        for(const button of qa('[data-card-access]',view))button.onclick=async()=>{
+          const account=accounts.docs.find(doc=>doc.id===button.dataset.cardAccess);
+          const grant=account.data().cardAccess!==true;
+          const title=grant?'Cấp quyền xuất thẻ và code?':'Thu hồi quyền xuất thẻ và code?';
+          const description=grant?'Tài khoản này sẽ được vào kho để xuất thẻ và sử dụng code.':
+            'Tài khoản này sẽ mất quyền truy cập kho thẻ và code.';
+          if(!await confirmAction(title,description,grant?'Cấp quyền':'Thu hồi',true))return;
+          button.disabled=true;
+          try{
+            await service.db.runTransaction(async tx=>{
+              const target=await tx.get(account.ref);
+              if(!target.exists||adminLevelOf(target.data())!==2)throw new Error('Tài khoản cần là Admin cấp 2.');
+              tx.update(account.ref,{cardAccess:grant});
+            });
+            if(button.isConnected){route();notice(grant?'Đã cấp quyền xuất thẻ và code.':'Đã thu hồi quyền xuất thẻ và code.');}
+          }catch(error){if(button.isConnected)notice(error.message,true);}
+          finally{button.disabled=false;}
+        };
         for(const button of qa('[data-admin-id]',view))button.onclick=async()=>{
           const account=accounts.docs.find(doc=>doc.id===button.dataset.adminId);
           const level=adminLevelOf(account.data())===1?2:1;
@@ -2402,7 +2423,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
               const [actor,target]=await Promise.all([tx.get(service.owners.doc(current.uid)),tx.get(account.ref)]);
               if(!actor.exists||adminLevelOf(actor.data())!==1)throw new Error('Phiên hiện tại cần quyền Admin cấp 1.');
               if(!target.exists||adminLevelOf(target.data())===level)throw new Error('Cấp quyền đã thay đổi. Mở lại trang để xem.');
-              tx.update(account.ref,{level});
+              tx.update(account.ref,{level,cardAccess:false});
             });
             if(button.isConnected){route();notice('Đã chuyển tài khoản sang Admin cấp '+level+'.');}
           }catch(error){if(button.isConnected)notice(error.message,true);}
@@ -2434,6 +2455,10 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       const role=await service.owners.doc(user.uid).get({source:'server'});
       if(!role.exists)return ()=>showAccessLogin('admin');
       const level=adminLevelOf(role.data());
+      if(!canUseCardVault(role.data()))return ()=>{
+        view.innerHTML=heading('Quản lý thẻ và code','',link('Về Cài đặt','#settings','alt'))+
+          card('',empty('Tài khoản này chưa được cấp quyền xuất thẻ và code.'));
+      };
       const data=await window.AEVNCardVault.load(service,user.uid,level);
       return ()=>window.AEVNCardVault({service,uid:user.uid,level,data,view,heading,card,table,escape,
         input,btn,link,actions,confirmAction,notice,route});
@@ -2504,7 +2529,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
         'Nhập tên trong game, ID game và điểm cũ trực tiếp. Các mục đã sửa trên thiết bị được giữ lại. Dùng Nhập JSON để nạp bản chuyển đổi có chỉ số quân bị.'):'') +
       (signedAdminLevel===1?card('Quản lý Admin',link('Tài khoản Admin','#admin-accounts')):'')+
       (accessMode==='admin'?card('Tài khoản của tôi',link('Đổi mật khẩu','#admin-password')):'')+
-      (accessMode==='admin'?card('Kho thẻ và code',link('Quản lý thẻ và code','#cards')):'')+
+      (accessMode==='admin'&&signedAdminCardAccess?card('Kho thẻ và code',link('Quản lý thẻ và code','#cards')):'')+
       card('Sao lưu dữ liệu', '<div class="row">' + btn('Xuất JSON', 'type="button" id="export"') +
         btn('Nạp hai hồ sơ mẫu', 'type="button" id="demo"', 'alt') + '</div>' +
         '<form id="import" class="actions"><label class="field">Tệp sao lưu AEVN V1 hoặc bản xuất thành viên Firebase' +
@@ -2625,8 +2650,9 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
   const offlineUse = location.protocol === 'file:' || location.protocol === 'http:' &&
     (lanHost || ['localhost','127.0.0.1'].includes(location.hostname)) && !testShared;
   const adminLevelOf=record=>record?.level??1;
+  const canUseCardVault=record=>adminLevelOf(record)===1 || (adminLevelOf(record)===2 && record?.cardAccess===true);
   const adminLoginEmail=login=>login.includes('@')?login:login+'@data-aevn.firebaseapp.com';
-  let signedAdminLevel=null, adminRoleWatch;
+  let signedAdminLevel=null, signedAdminCardAccess=false, adminRoleWatch;
   const accessKey = 'aevn-access-v1';
   let accessMode = offlineUse ? 'offline' : 'guest';
   let signedMember = null, memberVerified = false, accessVersion = 0;
@@ -2635,7 +2661,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     accessVersion++;
     if(mode!=='member'){memberWatch?.();memberWatch=null;}
     if(mode==='guest')q('#storage-state').textContent='';
-    if(mode!=='admin'){adminRoleWatch?.();adminRoleWatch=null;signedAdminLevel=null;}
+    if(mode!=='admin'){adminRoleWatch?.();adminRoleWatch=null;signedAdminLevel=null;signedAdminCardAccess=false;}
     accessMode = mode;
     if (mode !== 'member') {signedMember = null;memberVerified=false;}
     try {
@@ -2702,12 +2728,15 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
   function watchAdminRole(service,uid,record) {
     adminRoleWatch?.();
     signedAdminLevel=adminLevelOf(record);
+    signedAdminCardAccess=canUseCardVault(record);
     adminRoleWatch=service.owners.doc(uid).onSnapshot({includeMetadataChanges:true},snapshot=>{
       if(accessMode!=='admin'||snapshot.metadata.fromCache)return;
       if(!snapshot.exists){rememberAccess('guest');go('#login');return;}
       const level=adminLevelOf(snapshot.data());
-      if(level===signedAdminLevel)return;
+      const cardAccess=canUseCardVault(snapshot.data());
+      if(level===signedAdminLevel&&cardAccess===signedAdminCardAccess)return;
       signedAdminLevel=level;
+      signedAdminCardAccess=cardAccess;
       if(['#admin-accounts','#settings','#cards'].includes(location.hash))route();
       else navAccess(location.hash.slice(1));
     },()=>{});
