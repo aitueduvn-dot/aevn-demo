@@ -1580,7 +1580,9 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     const user=await new Promise((resolve,reject)=>{
       const clear=service.auth.onAuthStateChanged(user=>{clear();resolve(user);},reject);
     });
-    return user && (await service.owners.doc(user.uid).get({source:'server'})).exists ? user : null;
+    if(!user)return null;
+    const role=await service.owners.doc(user.uid).get({source:'server'});
+    return role.exists&&role.data().locked!==true?user:null;
   }
 
   function renderOrganizerLogin() { showAccessLogin('admin'); }
@@ -2374,9 +2376,11 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
             '<div class="row">'+(record.cardAccess===true?'Đã cấp':'Chưa cấp')+
             btn(record.cardAccess===true?'Thu hồi quyền':'Cấp quyền','type="button" data-card-access="'+escape(doc.id)+'"','alt small')+'</div>';
           return [escape(account.replace(/@data-aevn[.]firebaseapp[.]com$/,'')),
-            'Cấp '+level,cardPermission,doc.id===current.uid?'Tài khoản của bạn':
+            'Cấp '+level,record.locked===true?'Đã khóa':'Đang hoạt động',cardPermission,doc.id===current.uid?'Tài khoản của bạn':
               '<div class="row">'+
               btn(level===1?'Hạ xuống cấp 2':'Nâng lên cấp 1','type="button" data-admin-id="'+escape(doc.id)+'"','alt small')+
+              btn(record.locked===true?'Mở khóa':'Khóa tài khoản',
+                'type="button" data-admin-lock="'+escape(doc.id)+'"',record.locked===true?'alt small':'bad small')+
               (accountActionsEnabled?
                 link('Đặt mật khẩu','#manage-admin/'+encodeURIComponent(doc.id)+'/password','alt small')+
                 link('Xóa tài khoản','#manage-admin/'+encodeURIComponent(doc.id)+'/delete','alt small'):
@@ -2389,7 +2393,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
             input('Mật khẩu','password','','required minlength="6" maxlength="128" autocomplete="new-password"','password')+
             '<label class="field">Cấp quyền<select name="level">'+levelOptions+'</select></label>')+
             actions(btn('Tạo tài khoản'))+'</form>')+
-          card('Danh sách Admin',table(['Tài khoản','Cấp','Xuất thẻ và code','Thao tác'],rows),
+          card('Danh sách Admin',table(['Tài khoản','Cấp','Trạng thái','Xuất thẻ và code','Thao tác'],rows),
             accountActionsEnabled?'':accountManagementPending)+'</div>';
         const form=q('#create-admin');
         form.onsubmit=async event=>{
@@ -2405,6 +2409,30 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
           }catch(error){
             if(form.isConnected)notice(error.code==='auth/email-already-in-use'?'Tên đăng nhập này đã được sử dụng.':error.message,true);
           }finally{button.disabled=false;}
+        };
+        for(const button of qa('[data-admin-lock]',view))button.onclick=async()=>{
+          const account=accounts.docs.find(doc=>doc.id===button.dataset.adminLock);
+          const wasLocked=account.data().locked===true;
+          const lock=!wasLocked;
+          const label=lock?'Khóa tài khoản':'Mở khóa tài khoản';
+          const details=lock?'Tài khoản sẽ mất quyền truy cập quản trị AEVN.':
+            'Tài khoản sẽ được đăng nhập lại với quyền đã cấp.';
+          if(!await confirmAction(label+'?',details,label,!lock))return;
+          button.disabled=true;
+          try{
+            await service.db.runTransaction(async tx=>{
+              const [actor,target]=await Promise.all([tx.get(service.owners.doc(current.uid)),tx.get(account.ref)]);
+              if(!actor.exists||actor.data().locked===true||adminLevelOf(actor.data())!==1){
+                throw new Error('Phiên hiện tại cần quyền Admin cấp 1.');
+              }
+              if(!target.exists||(target.data().locked===true)!==wasLocked){
+                throw new Error('Trạng thái tài khoản đã thay đổi. Mở lại danh sách để kiểm tra.');
+              }
+              tx.update(account.ref,{locked:lock});
+            });
+            if(button.isConnected){route();notice(lock?'Đã khóa tài khoản Admin.':'Đã mở khóa tài khoản Admin.');}
+          }catch(error){if(button.isConnected)notice(error.message,true);}
+          finally{button.disabled=false;}
         };
         for(const button of qa('[data-card-access]',view))button.onclick=async()=>{
           const account=accounts.docs.find(doc=>doc.id===button.dataset.cardAccess);
@@ -2813,7 +2841,13 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     signedAdminCardAccess=canUseCardVault(record);
     adminRoleWatch=service.owners.doc(uid).onSnapshot({includeMetadataChanges:true},snapshot=>{
       if(accessMode!=='admin'||snapshot.metadata.fromCache)return;
-      if(!snapshot.exists){rememberAccess('guest');go('#login');return;}
+      if(!snapshot.exists||snapshot.data().locked===true){
+        rememberAccess('guest');
+        go('#login');
+        void service.auth.signOut().catch(()=>{});
+        notice(snapshot.exists?'Tài khoản Admin đã bị khóa.':'Tài khoản chưa được cấp quyền Admin.',true);
+        return;
+      }
       const level=adminLevelOf(snapshot.data());
       const cardAccess=canUseCardVault(snapshot.data());
       if(level===signedAdminLevel&&cardAccess===signedAdminCardAccess)return;
@@ -3017,7 +3051,10 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
           const result=await service.auth.signInWithEmailAndPassword(adminLoginEmail(login),
             String(data.get('password')));
           const role=await service.owners.doc(result.user.uid).get({source:'server'});
-          if(!role.exists){await service.auth.signOut();throw new Error('Tài khoản chưa được cấp quyền Admin.');}
+          if(!role.exists||role.data().locked===true){
+            await service.auth.signOut();
+            throw new Error(role.exists?'Tài khoản Admin đã bị khóa.':'Tài khoản chưa được cấp quyền Admin.');
+          }
           if(!form.isConnected){await service.auth.signOut();return;}
           await loadSharedState('admin');
           rememberAccess('admin');watchAdminRole(service,result.user.uid,role.data());watchAdmin();
@@ -3060,7 +3097,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
         const role=await service.owners.doc(user.uid).get({source:'server'});
         await loadSharedState('admin');
         if(accessVersion!==attempt)return;
-        if(!role.exists){rememberAccess('guest');return;}
+        if(!role.exists||role.data().locked===true){rememberAccess('guest');await service.auth.signOut();return;}
         rememberAccess('admin');watchAdminRole(service,user.uid,role.data());watchAdmin();route();
       }).catch(()=>{if(accessVersion===attempt)rememberAccess('guest');});
     }
