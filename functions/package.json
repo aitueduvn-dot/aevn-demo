@@ -1,0 +1,13 @@
+{
+  "name": "aevn-admin-accounts",
+  "main": "index.mjs",
+  "dependencies": {
+    "firebase-functions": "^6.0.0",
+    "firebase-admin": "^13.0.0"
+  },
+  "engines": {
+    "node": "22"
+  },
+  "type": "module",
+  "private": true
+}
