@@ -32,7 +32,7 @@ async function authorizedTarget(request) {
   const owners = db.collection('aevnV1Shared').doc('v1').collection('owners');
   const targetRef = owners.doc(targetUid);
   const [caller, target] = await db.getAll(owners.doc(actor.uid), targetRef);
-  if (!caller.exists || (caller.data().level ?? 1) !== 1) {
+  if (!caller.exists || caller.data().locked === true || (caller.data().level ?? 1) !== 1) {
     fail('permission-denied', 'Chức năng này dành cho Admin cấp 1.');
   }
   if (!target.exists || ![1, 2].includes(target.data().level ?? 1)) {
