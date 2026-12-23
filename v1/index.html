@@ -1280,7 +1280,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       const db=app.firestore(), auth=app.auth();
       if(demo){ db.useEmulator('127.0.0.1',8080); auth.useEmulator('http://127.0.0.1:9099',{disableWarnings:true}); }
       const ref=db.collection('aevnV1Shared').doc('v1');
-      return {db,auth,events:ref.collection('events'),signups:ref.collection('signups'),eventRosters:ref.collection('eventRosters'),
+      return {app,db,auth,events:ref.collection('events'),signups:ref.collection('signups'),eventRosters:ref.collection('eventRosters'),
         owners:ref.collection('owners'),profiles:ref.collection('profiles'),settings:ref.collection('settings'),
         directory:ref.collection('directory'),memberListings:ref.collection('memberListings'),
         memberActivities:ref.collection('memberActivities'),editors:ref.collection('editors'),receipts:ref.collection('receipts'),appOptions:demo?{...eventConfig,projectId:'demo-aevn'}:eventConfig,fund:ref.collection('fund'),fundEntries:ref.collection('fundEntries'),value:firebase.firestore.FieldValue,
@@ -2352,6 +2352,9 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       actions(btn('Lưu công thức')) + '</form>', 'Tự tính lại điểm cả quân đoàn. Quân bị lấy phần nguyên của từng mốc.');
   }
 
+  const accountManagementDeployed=false;
+  const accountManagementPending='Đặt mật khẩu và xóa tài khoản đang chờ triển khai trên Firebase.';
+
   function renderAdminAccounts() {
     void runShared(async service=>{
       const current=await organizerUser(service);
@@ -2360,6 +2363,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
         view.innerHTML=heading('Tài khoản Admin')+card('',empty('Mục này dành cho Admin cấp 1.')+link('Về Cài đặt','#settings','alt'));
       };
       const accounts=await service.owners.get({source:'server'});
+      const accountActionsEnabled=service.demo||accountManagementDeployed;
       return ()=>{
         const levelOptions='<option value="2">Cấp 2</option><option value="1">Cấp 1</option>';
         const rows=accounts.docs.map(doc=>{
@@ -2371,7 +2375,13 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
             btn(record.cardAccess===true?'Thu hồi quyền':'Cấp quyền','type="button" data-card-access="'+escape(doc.id)+'"','alt small')+'</div>';
           return [escape(account.replace(/@data-aevn[.]firebaseapp[.]com$/,'')),
             'Cấp '+level,cardPermission,doc.id===current.uid?'Tài khoản của bạn':
-              btn(level===1?'Hạ xuống cấp 2':'Nâng lên cấp 1','type="button" data-admin-id="'+escape(doc.id)+'"','alt small')];
+              '<div class="row">'+
+              btn(level===1?'Hạ xuống cấp 2':'Nâng lên cấp 1','type="button" data-admin-id="'+escape(doc.id)+'"','alt small')+
+              (accountActionsEnabled?
+                link('Đặt mật khẩu','#manage-admin/'+encodeURIComponent(doc.id)+'/password','alt small')+
+                link('Xóa tài khoản','#manage-admin/'+encodeURIComponent(doc.id)+'/delete','alt small'):
+                btn('Đặt mật khẩu','type="button" disabled','alt small')+
+                btn('Xóa tài khoản','type="button" disabled','alt small'))+'</div>'];
         });
         view.innerHTML=heading('Tài khoản Admin','',link('Về Cài đặt','#settings','alt'))+'<div class="stack">'+
           card('Tạo tài khoản','<form id="create-admin">'+fields(
@@ -2379,7 +2389,8 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
             input('Mật khẩu','password','','required minlength="6" maxlength="128" autocomplete="new-password"','password')+
             '<label class="field">Cấp quyền<select name="level">'+levelOptions+'</select></label>')+
             actions(btn('Tạo tài khoản'))+'</form>')+
-          card('Danh sách Admin',table(['Tài khoản','Cấp','Xuất thẻ và code','Thao tác'],rows))+'</div>';
+          card('Danh sách Admin',table(['Tài khoản','Cấp','Xuất thẻ và code','Thao tác'],rows),
+            accountActionsEnabled?'':accountManagementPending)+'</div>';
         const form=q('#create-admin');
         form.onsubmit=async event=>{
           event.preventDefault();
@@ -2463,6 +2474,77 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
       return ()=>window.AEVNCardVault({service,uid:user.uid,level,data,view,heading,card,table,escape,
         input,btn,link,actions,confirmAction,notice,route});
     },'Quản lý thẻ và code');
+  }
+
+  let adminAccountFunctions;
+
+  function renderAccountAction(targetUid, action) {
+    const deleting=action==='delete';
+    const title=deleting?'Xóa tài khoản Admin':'Đặt mật khẩu Admin';
+    void runShared(async service=>{
+      const user=await organizerUser(service);
+      if(!user?.email)return ()=>showAccessLogin('admin');
+      const role=await service.owners.doc(user.uid).get({source:'server'});
+      if(!role.exists||adminLevelOf(role.data())!==1)throw new Error('Chức năng này dành cho Admin cấp 1.');
+      if(!/^[A-Za-z0-9_-]{1,128}$/.test(targetUid)||targetUid===user.uid)throw new Error('Hãy chọn một tài khoản Admin khác.');
+      const target=await service.owners.doc(targetUid).get({source:'server'});
+      if(!target.exists)throw new Error('Không tìm thấy tài khoản Admin.');
+      if(!service.demo&&!accountManagementDeployed)throw new Error(accountManagementPending);
+      const name=(target.data().email||targetUid).replace(/@data-aevn[.]firebaseapp[.]com$/i,'');
+      adminAccountFunctions ||= loadScript('firebase-functions-compat.js').then(()=>{
+        const functions=service.app.functions('us-central1');
+        if(service.demo)functions.useEmulator('127.0.0.1',5001);
+        return functions;
+      }).catch(error=>{adminAccountFunctions=null;throw error;});
+      const invoke=(await adminAccountFunctions).httpsCallable(deleting?'deleteAdminAccount':'setAdminPassword');
+      return ()=>{
+        view.innerHTML=heading(title,name+' · Admin cấp '+adminLevelOf(target.data()),link('Về Tài khoản Admin','#admin-accounts','alt'))+
+          card('Xác nhận bằng mật khẩu của bạn','<form id="admin-account-action">'+fields(
+            input('Mật khẩu của bạn','currentPassword','','required autocomplete="current-password"','password')+
+            (deleting?'':input('Mật khẩu mới của tài khoản','newPassword','','required minlength="6" maxlength="128" autocomplete="new-password"','password')+
+              input('Nhập lại mật khẩu mới','confirmPassword','','required minlength="6" maxlength="128" autocomplete="new-password"','password')))+
+            actions(btn(deleting?'Xóa tài khoản':'Lưu mật khẩu mới','',deleting?'bad':''))+'</form>',
+            deleting?'Tài khoản sẽ bị xóa khỏi Firebase Authentication và danh sách Admin.':'Mật khẩu mới cần ít nhất 6 ký tự.');
+        const form=q('#admin-account-action');
+        form.onsubmit=async event=>{
+          event.preventDefault();
+          const data=new FormData(form);
+          const password=data.get('newPassword');
+          if(!deleting&&password!==data.get('confirmPassword')){
+            notice('Hai lần nhập mật khẩu mới chưa khớp.',true);
+            form.elements.confirmPassword.focus();
+            return;
+          }
+          const button=form.querySelector('button');
+          button.disabled=true;
+          try{
+            if(deleting&&!await confirmAction(title+'?',name+' sẽ mất quyền đăng nhập bằng tài khoản này.','Xóa tài khoản',false))return;
+            if(!form.isConnected||service.auth.currentUser?.uid!==user.uid)return;
+            const credential=firebase.auth.EmailAuthProvider.credential(user.email,String(data.get('currentPassword')));
+            await user.reauthenticateWithCredential(credential);
+            if(!form.isConnected||service.auth.currentUser?.uid!==user.uid)return;
+            await invoke(deleting?{uid:targetUid}:{uid:targetUid,password});
+            if(form.isConnected){
+              form.reset();
+              go('#admin-accounts');
+              notice(deleting?'Đã xóa tài khoản '+name+'.':'Đã đặt mật khẩu cho '+name+'.');
+            }
+          }catch(error){
+            const messages={
+              'auth/wrong-password':'Mật khẩu xác nhận chưa đúng.',
+              'auth/invalid-credential':'Mật khẩu xác nhận chưa đúng.',
+              'auth/invalid-login-credentials':'Mật khẩu xác nhận chưa đúng.',
+              'functions/permission-denied':'Chức năng này dành cho Admin cấp 1.',
+              'functions/not-found':'Không tìm thấy tài khoản Admin.',
+              'functions/invalid-argument':'Vui lòng kiểm tra mật khẩu mới.',
+              'functions/failed-precondition':'Vui lòng xác nhận lại mật khẩu của bạn.',
+              'functions/unauthenticated':'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
+            };
+            if(form.isConnected)notice(messages[error.code]||'Chưa hoàn tất thao tác. Vui lòng thử lại.',true);
+          }finally{button.disabled=false;}
+        };
+      };
+    },title);
   }
 
   function renderAdminPassword() {
@@ -2939,7 +3021,7 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
           if(!form.isConnected){await service.auth.signOut();return;}
           await loadSharedState('admin');
           rememberAccess('admin');watchAdminRole(service,result.user.uid,role.data());watchAdmin();
-          if(eventDestination||original.startsWith('#organizer')||original==='#fund'||original==='#admin-accounts'||original==='#admin-password'||original==='#cards'||original==='#events'||original.startsWith('#event/'))route();
+          if(eventDestination||original.startsWith('#organizer')||original==='#fund'||original==='#admin-accounts'||original==='#admin-password'||original.startsWith('#manage-admin/')||original==='#cards'||original==='#events'||original.startsWith('#event/'))route();
           else go('#home');
           notice();
         }else{
@@ -3154,9 +3236,11 @@ dialog{color:var(--text);background:#20182c;border:1px solid #6d536a;border-radi
     if (route === 'fund') { renderFund(); return; }
     if (route === 'admin-accounts' && accessMode === 'admin') { renderAdminAccounts(); return; }
     if (route === 'admin-password' && accessMode === 'admin') { renderAdminPassword(); return; }
+    const adminAction=/^manage-admin\/([A-Za-z0-9_-]{1,128})\/(password|delete)$/.exec(route);
+    if(adminAction && accessMode==='admin'){renderAccountAction(adminAction[1],adminAction[2]);return;}
     if (route === 'cards' && accessMode === 'admin') { renderCardVault(); return; }
     const publicEvent = route === 'join' || route.startsWith('join/');
-    if (accessMode === 'guest') { showAccessLogin(route.startsWith('organizer')||route.startsWith('event/')||route==='events'||route==='admin-accounts'||route==='admin-password'||route==='cards' ? 'admin' : 'member'); return; }
+    if (accessMode === 'guest') { showAccessLogin(route.startsWith('organizer')||route.startsWith('event/')||route==='events'||route==='admin-accounts'||route==='admin-password'||adminAction||route==='cards' ? 'admin' : 'member'); return; }
     if (!publicEvent && accessMode === 'member') {
       if(route==='profile'||route==='profile/anh') openMemberProfile(route==='profile/anh');
       else if(route==='guild') renderGuild();
